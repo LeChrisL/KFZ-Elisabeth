@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kühlsystem-Diagnose – Master</title>
+<style>
+  :root { --dunkel: #1E1E2E; --teal: #2A9D8F; --orange: #E8533A; --grau: #f2f3f5; --rand: #d5d7dc; --ok: #2e8b57; --lila: #6f42c1; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--dunkel); background: #fff; font-size: 18px; }
+  .leiste { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 14px; background: var(--dunkel); color: #fff; }
+  .leiste .t { font-weight: 700; margin-right: 8px; }
+  .leiste button, .leiste a { font: inherit; font-size: 14px; padding: 5px 10px; border-radius: 6px; border: 1px solid #556; background: #2b2b3d; color: #fff; cursor: pointer; text-decoration: none; }
+  .leiste button.an { background: var(--orange); border-color: var(--orange); }
+  .code { font-family: ui-monospace, Consolas, monospace; font-size: 20px; letter-spacing: 2px; background: #2b2b3d; padding: 2px 8px; border-radius: 6px; }
+  .verb { font-size: 13px; opacity: .85; }
+  .tabs { display: flex; gap: 6px; padding: 10px 14px; border-bottom: 2px solid var(--rand); flex-wrap: wrap; }
+  .tabs button { font: inherit; font-size: 17px; padding: 7px 14px; border-radius: 20px; border: 2px solid var(--rand); background: #fff; cursor: pointer; }
+  .tabs button.an { background: var(--teal); color: #fff; border-color: var(--teal); }
+  main { padding: 16px 20px; }
+  h1 { font-size: 28px; margin: 4px 0 12px; }
+  .wis { border-left: 8px solid var(--dunkel); background: #fff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  .wis table { width: 100%; border-collapse: collapse; }
+  .wis td, .wis th { padding: 8px 12px; border-bottom: 1px solid #e6e6e6; text-align: left; vertical-align: top; }
+  .wis th { background: var(--grau); font-size: 15px; }
+  .wis td.k { color: #555; width: 28%; }
+  .zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 900px) { .zwei { grid-template-columns: 1fr; } }
+  .karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .kk { border: 2px solid var(--rand); border-radius: 12px; padding: 12px 14px; background: #fff; position: relative; }
+  .kk .wer { font-size: 13px; color: #777; margin-bottom: 4px; }
+  .kk.frei { border-color: var(--orange); box-shadow: 0 0 0 3px rgba(232,83,58,.15); }
+  .kk .ab { font-weight: 700; font-size: 13px; color: #555; margin-top: 6px; }
+  .kk button { font: inherit; font-size: 13px; margin-top: 8px; border-radius: 6px; border: 1px solid var(--rand); background: #fff; padding: 4px 10px; cursor: pointer; }
+  .verdeckt { color: #aaa; font-style: italic; }
+  table.fs { border-collapse: collapse; width: 100%; font-size: 17px; }
+  table.fs th, table.fs td { border: 1px solid var(--rand); padding: 6px 8px; text-align: center; }
+  table.fs th { background: var(--grau); }
+  table.fs td.p { font-weight: 700; text-align: left; }
+  .ok1 { background: #dff3e7; color: #1d5e3a; font-weight: 700; }
+  .ok2 { background: #fff1d6; color: #8a5a00; font-weight: 700; }
+  .tp { font-size: 13px; color: #8a5a00; }
+  .statistik { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 14px 0; }
+  .stat { background: var(--grau); border-radius: 10px; padding: 10px 12px; }
+  .stat .z { font-size: 26px; font-weight: 700; }
+  .stat .n { font-size: 14px; color: #555; }
+  .balken { height: 10px; background: #dfe2e6; border-radius: 5px; overflow: hidden; margin-top: 6px; }
+  .balken i { display: block; height: 100%; background: var(--teal); }
+  .kette { display: flex; align-items: stretch; gap: 4px; flex-wrap: nowrap; margin: 20px 0; }
+  .glied { flex: 1 1 0; min-width: 0; min-height: 130px; hyphens: auto; border-radius: 12px; border: 3px solid var(--orange); background: #fff; display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px; font-weight: 700; font-size: 17px; cursor: pointer; }
+  .glied.zu { background: repeating-linear-gradient(45deg, #f4f4f6, #f4f4f6 10px, #ececf0 10px, #ececf0 20px); color: transparent; border-style: dashed; border-color: #c8c8d0; }
+  .pfeil { display: flex; align-items: center; font-size: 28px; color: var(--orange); }
+  .knopf { font: inherit; font-size: 16px; padding: 8px 14px; border-radius: 8px; border: 2px solid var(--rand); background: #fff; cursor: pointer; margin-right: 6px; }
+  .knopf.haupt { background: var(--teal); color: #fff; border-color: var(--teal); }
+  .lk { display: none; }
+  body.lehrkraft .lk { display: block; }
+  body.lehrkraft span.lk, body.lehrkraft button.lk { display: inline-block; }
+  .lkbox { border: 2px dashed var(--orange); border-radius: 10px; padding: 10px 12px; margin: 12px 0; background: #fff8f6; }
+  textarea { font: inherit; font-size: 16px; width: 100%; min-height: 70px; border: 2px solid var(--rand); border-radius: 8px; padding: 8px; }
+  .leitfrage { font-size: 24px; font-weight: 700; margin: 10px 0; }
+  .leer { color: #999; font-style: italic; }
+  .gross { font-size: 22px; }
+</style>
+</head>
+<body>
+<div class="leiste">
+  <span class="t">Kühlsystem-Diagnose</span>
+  <span>Code <span class="code" id="code"></span></span>
+  <span class="verb" id="verb">verbinde …</span>
+  <span style="flex:1"></span>
+  <a id="qrLink" target="_blank">QR-Codes</a>
+  <button id="bLk" title="Nur auf diesem Gerät: zeigt alle Texte und Bedienelemente">Lehrkraft-Ansicht</button>
+  <button id="bTest">Testdaten</button>
+  <button id="bBild">Bild speichern</button>
+  <button id="bVoll">Vollbild</button>
+  <button id="bNeu">Neue Sitzung</button>
+</div>
+<div class="tabs" id="tabs"></div>
+<main id="haupt"></main>
+
+<script src="js/einstellungen.js"></script>
+<script src="js/verbindung.js"></script>
+<script src="js/gemeinsam.js"></script>
+<script src="js/fall.js"></script>
+<script src="lib/html-to-image.js"></script>
+<script>
+(function () {
+  "use strict";
+  const F = window.FALL, E = kd.esc;
+  let code = kd.param("s", "");
+  if (!code) { code = kd.neuerCode(); const u = new URL(location.href); u.searchParams.set("s", code); history.replaceState(null, "", u.href); }
+  document.getElementById("code").textContent = code;
+  const qu = new URL("qr.html", location.href); qu.searchParams.set("s", code);
+  const vb = kd.param("verbindung", ""); if (vb) qu.searchParams.set("verbindung", vb);
+  document.getElementById("qrLink").href = qu.href;
+
+  const ich = kd.instanzId();
+  const verb = kdVerbindung(code);
+  const TABS = [["auftrag", "Auftrag"], ["verdacht", "Verdacht"], ["fortschritt", "Fortschritt"], ["wis", "WIS-Einträge"], ["kette", "Fehlerkette"], ["reflexion", "Reflexion"]];
+  const P = {}; // Paare
+  let Z = kd.laden("kd-master-" + code, { tab: "auftrag", verdachtAuf: false, wisFrei: [], kette: 0, klasse: { beanstandung: "", ursache: "", abhilfe: "" }, m1Auf: false, zeit: 0 });
+  let lehrkraft = kd.laden("kd-lk", false);
+  document.body.classList.toggle("lehrkraft", lehrkraft);
+  document.getElementById("bLk").classList.toggle("an", lehrkraft);
+
+  function paar(id) { return P[id] || (P[id] = { id, verdacht: "", fs: {}, tipps: 0, wis: null, missionen: {}, zeit: 0, test: false }); }
+
+  // ---------- Nachrichten ----------
+  verb.status((s, t) => { document.getElementById("verb").textContent = s === "verbunden" ? "● verbunden" + (verb.art === "lokal" ? " (lokal)" : "") : (s === "fehler" ? "⚠ " + t : "○ " + (t || s)); });
+  let malenGeplant = false;
+  function bald() { if (malenGeplant) return; malenGeplant = true; setTimeout(function warte() { if (document.activeElement && document.activeElement.tagName === "TEXTAREA") { setTimeout(warte, 1500); return; } malenGeplant = false; malen(); }, 120); }
+  verb.abonnieren(n => {
+    if (!n || !n.typ) return;
+    if (n.typ === "zustand") { if (n.von !== ich && n.z && n.z.zeit > Z.zeit) { Z = n.z; kd.speichern("kd-master-" + code, Z); bald(); } return; }
+    if (!n.paar) return;
+    const p = paar(n.paar); p.zeit = Math.max(p.zeit, n.zeit || 0); if (n.test) p.test = true;
+    if (n.typ === "verdacht") p.verdacht = n.text;
+    if (n.typ === "fortschritt") p.fs[n.schritt] = { erst: !!n.erstversuch, tipps: n.tipps || 0 };
+    if (n.typ === "tipp") p.tipps++;
+    if (n.typ === "wis") p.wis = { beanstandung: n.beanstandung, ursache: n.ursache, abhilfe: n.abhilfe };
+    if (n.typ === "mission") p.missionen[n.nr] = n.antwort;
+    bald();
+  });
+  function aendern(f) { f(Z); Z.zeit = Date.now(); kd.speichern("kd-master-" + code, Z); malen(); verb.senden({ typ: "zustand", von: ich, z: Z }).catch(() => {}); }
+
+  // ---------- Leiste ----------
+  document.getElementById("bLk").onclick = () => { lehrkraft = !lehrkraft; kd.speichern("kd-lk", lehrkraft); document.body.classList.toggle("lehrkraft", lehrkraft); document.getElementById("bLk").classList.toggle("an", lehrkraft); malen(); };
+  document.getElementById("bVoll").onclick = () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); else document.exitFullscreen(); };
+  document.getElementById("bNeu").onclick = () => { if (confirmNeu()) { const u = new URL(location.href); u.searchParams.set("s", kd.neuerCode()); location.href = u.href; } };
+  function confirmNeu() { const b = document.getElementById("bNeu"); if (b.dataset.sicher) return true; b.dataset.sicher = "1"; b.textContent = "Wirklich neu? Nochmal tippen"; setTimeout(() => { delete b.dataset.sicher; b.textContent = "Neue Sitzung"; }, 3000); return false; }
+  document.getElementById("bBild").onclick = async () => {
+    try { const url = await htmlToImage.toPng(document.getElementById("haupt"), { pixelRatio: 2, backgroundColor: "#ffffff" }); const a = document.createElement("a"); a.href = url; a.download = "Kuehldiagnose_" + Z.tab + "_" + code + ".png"; a.click(); } catch (e) { alertLeiste("Bild konnte nicht erstellt werden."); }
+  };
+  function alertLeiste(t) { document.getElementById("verb").textContent = t; }
+  document.getElementById("bTest").onclick = async () => {
+    const tests = [
+      ["1A", "Wir vermuten den Thermostat, weil der Kühler erst spät warm wird.", "Heizung im Thermostat bekommt zu wenig Strom, Stecker korrodiert (5,9 V Spannungsfall). Thermostat öffnet erst bei 106 °C.", true],
+      ["1B", "Die Wasserpumpe fördert bei hoher Drehzahl zu wenig.", "Thermostat defekt, öffnet zu spät.", false],
+      ["2A", "Kühler verstopft.", "Stecker am Kennfeldthermostat korrodiert durch Motorwäsche, Heizwendel bekommt nur 7,9 V.", true],
+      ["2B", "Lüfter geht auf der Autobahn nicht.", "", false],
+      ["3A", "Temperatursensor zeigt falsch an.", "Übergangswiderstand am Stecker, Thermostat öffnet bei Volllast zu spät.", true]
+    ];
+    for (const [p, v, u, fertig] of tests) {
+      await verb.senden({ typ: "anmeldung", paar: p, test: true, zeit: Date.now() });
+      await verb.senden({ typ: "verdacht", paar: p, text: v, test: true, zeit: Date.now() });
+      for (const s of ["verdacht", "p1", "p2"]) await verb.senden({ typ: "fortschritt", paar: p, schritt: s, erstversuch: Math.random() > .4, tipps: Math.floor(Math.random() * 2), test: true, zeit: Date.now() });
+      if (fertig) {
+        for (const s of ["p3", "arbeiten"]) await verb.senden({ typ: "fortschritt", paar: p, schritt: s, erstversuch: Math.random() > .5, tipps: 0, test: true, zeit: Date.now() });
+        await verb.senden({ typ: "wis", paar: p, beanstandung: "Meldung Motor heiß bei Autobahnfahrt, bestätigt.", ursache: u, abhilfe: "Stecker instand setzen, Stellglieddiagnose und Probefahrt.", test: true, zeit: Date.now() });
+        await verb.senden({ typ: "fortschritt", paar: p, schritt: "wis", erstversuch: true, tipps: 0, test: true, zeit: Date.now() });
+        await verb.senden({ typ: "mission", paar: p, nr: 1, antwort: "Weil noch Strom fließt – nur Unterbrechung und Kurzschluss werden erkannt", test: true, zeit: Date.now() });
+      }
+    }
+  };
+
+  // ---------- Malen ----------
+  function malen() {
+    document.getElementById("tabs").innerHTML = TABS.map(([id, t]) => `<button data-t="${id}" class="${Z.tab === id ? "an" : ""}">${t}</button>`).join("");
+    document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => aendern(z => z.tab = b.dataset.t));
+    const h = document.getElementById("haupt");
+    ({ auftrag: tAuftrag, verdacht: tVerdacht, fortschritt: tFortschritt, wis: tWis, kette: tKette, reflexion: tReflexion })[Z.tab](h);
+  }
+  const liste = () => Object.values(P).sort((a, b) => a.id.localeCompare(b.id, "de", { numeric: true }));
+
+  function tAuftrag(h) {
+    const A = F.auftrag;
+    h.innerHTML = `<h1>Auftrag ${E(A.nr)} · ${E(A.werkstatt)}</h1>
+      <div class="zwei">
+        <div class="wis"><table>
+          <tr><th colspan="2">WIS – Auftragsübersicht</th></tr>
+          <tr><td class="k">Fahrzeug</td><td>${E(A.fahrzeug)} · EZ ${E(A.ez)} · ${E(A.km)}</td></tr>
+          <tr><td class="k">Annahme</td><td>${E(A.annahme)}</td></tr>
+          <tr><td class="k">Kundenbeanstandung</td><td class="gross">${E(A.beanstandung)}</td></tr>
+        </table></div>
+        <div class="wis"><table><tr><th>Datum</th><th>km</th><th>Fahrzeughistorie</th></tr>
+          ${F.historie.map(x => `<tr><td>${E(x[0])}</td><td>${E(x[1])}</td><td>${E(x[2])}</td></tr>`).join("")}</table></div>
+      </div>
+      <div class="wis" style="margin-top:18px"><table><tr><th>Vorprüfung (Meister Gruber)</th><th>Ergebnis</th></tr>
+        ${F.vorpruefung.map(x => `<tr><td>${E(x[0])}</td><td>${E(x[1])}</td></tr>`).join("")}</table></div>`;
+  }
+
+  function tVerdacht(h) {
+    const L = liste().filter(p => p.verdacht);
+    h.innerHTML = `<h1>Unser Verdacht (vorher) <span style="font-size:18px;color:#777">${L.length} Paare</span></h1>
+      <div class="lk" style="margin-bottom:10px"><button class="knopf haupt" id="vAuf">${Z.verdachtAuf ? "Verdachte verdecken" : "Verdachte am Beamer zeigen"}</button></div>
+      <div class="karten">${L.map(p => `<div class="kk"><div class="wer">Paar ${E(p.id)}</div>${(Z.verdachtAuf || lehrkraft) ? E(p.verdacht) : "<span class='verdeckt'>verdeckt</span>"}</div>`).join("") || "<p class='leer'>Noch kein Verdacht eingegangen.</p>"}</div>`;
+    const b = document.getElementById("vAuf"); if (b) b.onclick = () => aendern(z => z.verdachtAuf = !z.verdachtAuf);
+  }
+
+  function tFortschritt(h) {
+    const L = liste();
+    const n = L.length || 1;
+    const stat = kd.SCHRITTE.map(s => {
+      const fertig = L.filter(p => p.fs[s.id]).length, erst = L.filter(p => p.fs[s.id] && p.fs[s.id].erst).length;
+      return { s, fertig, erst };
+    });
+    h.innerHTML = `<h1>Fortschritt der Paare</h1>
+      <div class="statistik">${stat.map(x => `<div class="stat"><div class="n">${E(x.s.kurz)}</div><div class="z">${x.fertig} / ${L.length}</div><div class="balken"><i style="width:${x.fertig / n * 100}%"></i></div><div class="n" style="margin-top:4px">${x.s.id === "verdacht" || x.s.id === "wis" ? "&nbsp;" : x.erst + " im 1. Versuch"}</div></div>`).join("")}</div>
+      <table class="fs"><tr><th>Paar</th>${kd.SCHRITTE.map(s => `<th>${E(s.kurz)}</th>`).join("")}<th>Tipps</th><th>Missionen</th></tr>
+      ${L.map(p => `<tr><td class="p">${E(p.id)}${p.test ? " <span class='tp'>(Test)</span>" : ""}</td>${kd.SCHRITTE.map(s => { const f = p.fs[s.id]; if (!f) return "<td></td>"; const einfach = s.id === "verdacht" || s.id === "wis"; return `<td class="${einfach || f.erst ? "ok1" : "ok2"}">✓${!einfach && !f.erst ? "*" : ""}${f.tipps ? ` <span class="tp">💡${f.tipps}</span>` : ""}</td>`; }).join("")}<td>${p.tipps || ""}</td><td>${Object.keys(p.missionen).map(k => "🦸" + k).join(" ")}</td></tr>`).join("") || `<tr><td colspan="9" class="leer">Noch keine Paare angemeldet. QR-Code auflegen!</td></tr>`}
+      </table>
+      <p style="font-size:14px;color:#666">✓ grün = im ersten Versuch richtig · ✓* gelb = nach Rückmeldung richtig · 💡 = Anzahl Tipps</p>`;
+  }
+
+  function tWis(h) {
+    const L = liste().filter(p => p.wis);
+    const frei = L.filter(p => Z.wisFrei.includes(p.id));
+    const K = Z.klasse;
+    h.innerHTML = `<h1>WIS-Einträge <span style="font-size:18px;color:#777">${L.length} eingegangen</span></h1>
+      <div class="lk lkbox"><b>Nur Lehrkraft:</b> Einträge antippen = am Beamer zeigen / verdecken. Unten den Klassenbefund gemeinsam formulieren.
+        <div class="karten" style="margin-top:10px">${L.map(p => wisKarte(p, true)).join("") || "<p class='leer'>Noch keine Einträge.</p>"}</div></div>
+      <h2 style="margin-top:18px">Am Beamer: freigegebene Einträge</h2>
+      <div class="karten">${frei.map(p => wisKarte(p, false)).join("") || "<p class='leer'>Noch nichts freigegeben.</p>"}</div>
+      <h2 style="margin-top:22px">Unser Klassenbefund</h2>
+      <div class="wis"><table>
+        <tr><td class="k">Beanstandung</td><td>${lehrkraft ? `<textarea data-k="beanstandung">${E(K.beanstandung)}</textarea>` : (E(K.beanstandung) || "<span class='leer'>…</span>")}</td></tr>
+        <tr><td class="k">Ursache</td><td>${lehrkraft ? `<textarea data-k="ursache">${E(K.ursache)}</textarea>` : (E(K.ursache) || "<span class='leer'>…</span>")}</td></tr>
+        <tr><td class="k">Abhilfe</td><td>${lehrkraft ? `<textarea data-k="abhilfe">${E(K.abhilfe)}</textarea>` : (E(K.abhilfe) || "<span class='leer'>…</span>")}</td></tr>
+      </table></div>
+      <div class="lk" style="margin-top:10px"><button class="knopf" id="kSpeichern">Klassenbefund übernehmen (Beamer)</button><button class="knopf" id="kMuster">Erwartungshorizont einfügen</button></div>`;
+    h.querySelectorAll("[data-frei]").forEach(b => b.onclick = () => aendern(z => { const i = z.wisFrei.indexOf(b.dataset.frei); if (i >= 0) z.wisFrei.splice(i, 1); else z.wisFrei.push(b.dataset.frei); }));
+    const ks = document.getElementById("kSpeichern");
+    if (ks) ks.onclick = () => aendern(z => h.querySelectorAll("textarea[data-k]").forEach(t => z.klasse[t.dataset.k] = t.value.trim()));
+    const km = document.getElementById("kMuster");
+    if (km) km.onclick = () => aendern(z => { z.klasse = Object.assign({}, F.musterbefund); });
+  }
+  function wisKarte(p, lkModus) {
+    const istFrei = Z.wisFrei.includes(p.id);
+    return `<div class="kk ${istFrei ? "frei" : ""}"><div class="wer">Paar ${E(p.id)}${lkModus ? (istFrei ? " · am Beamer" : "") : ""}</div>
+      <div class="ab">Beanstandung</div>${E(p.wis.beanstandung)}
+      <div class="ab">Ursache</div>${E(p.wis.ursache)}
+      <div class="ab">Abhilfe</div>${E(p.wis.abhilfe)}
+      ${lkModus ? `<div><button data-frei="${E(p.id)}">${istFrei ? "Verdecken" : "Am Beamer zeigen"}</button></div>` : ""}</div>`;
+  }
+
+  function tKette(h) {
+    const K = F.fehlerkette, n = K.length, auf = Z.kette;
+    h.innerHTML = `<h1>Fehlerkette – Ursache führt zu Wirkung</h1>
+      <p style="font-size:17px;color:#555">Von rechts nach links aufdecken: Bei jedem Glied fragen <b>„Warum?“</b> – am Ende vorwärts lesen.</p>
+      <div class="kette">${K.map((t, i) => { const sichtbar = i >= n - auf; return `${i ? '<div class="pfeil">→</div>' : ""}<div class="glied ${sichtbar ? "" : "zu"}" data-i="${i}">${E(t)}</div>`; }).join("")}</div>
+      <button class="knopf haupt" id="kWeiter">${auf < n ? "Warum? ← nächstes Glied" : "alle aufgedeckt"}</button>
+      <button class="knopf" id="kAlle">alle zeigen</button><button class="knopf" id="kNull">zurücksetzen</button>`;
+    document.getElementById("kWeiter").onclick = () => aendern(z => z.kette = Math.min(n, z.kette + 1));
+    document.getElementById("kAlle").onclick = () => aendern(z => z.kette = n);
+    document.getElementById("kNull").onclick = () => aendern(z => z.kette = 0);
+  }
+
+  function tReflexion(h) {
+    const L = liste();
+    const v = L.filter(p => p.verdacht);
+    const richtig = v.filter(p => /thermostat|stecker|heiz/i.test(p.verdacht)).length;
+    const m1 = L.filter(p => p.missionen[1]);
+    const stat = ["p1", "p2", "p3", "arbeiten"].map(s => { const f = L.filter(p => p.fs[s]); return { s, f: f.length, e: f.filter(p => p.fs[s].erst).length }; });
+    const namen = { p1: "1 Messwertblock", p2: "2 Stellglied", p3: "3 Elektrik", arbeiten: "Arbeiten" };
+    h.innerHTML = `<h1>Reflexion</h1>
+      <div class="zwei">
+        <div>
+          <div class="leitfrage">1. War unser Verdacht richtig?</div>
+          <div class="stat"><div class="n">Verdacht vorher in Richtung Thermostat / Stecker / Heizung</div><div class="z">${richtig} von ${v.length}</div><div class="balken"><i style="width:${v.length ? richtig / v.length * 100 : 0}%"></i></div></div>
+          <div class="karten" style="margin-top:10px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${v.map(p => `<div class="kk" style="font-size:15px"><div class="wer">Paar ${E(p.id)}</div>${E(p.verdacht)}</div>`).join("") || "<p class='leer'>–</p>"}</div>
+        </div>
+        <div>
+          <div class="leitfrage">2. Warum stand nichts im Fehlerspeicher?</div>
+          <div class="lk" style="margin-bottom:8px"><button class="knopf" id="m1Auf">${Z.m1Auf ? "Antworten verdecken" : "Antworten aus Mission 1 zeigen"} (${m1.length})</button></div>
+          ${Z.m1Auf || lehrkraft ? m1.map(p => `<div class="kk" style="margin-bottom:8px;font-size:15px"><div class="wer">Paar ${E(p.id)}</div>${E(p.missionen[1])}</div>`).join("") || "<p class='leer'>Noch keine Antworten.</p>" : "<p class='leer'>Erst im Gespräch klären – dann aufdecken.</p>"}
+          <div class="leitfrage" style="margin-top:18px">3. Wo war es knifflig?</div>
+          ${stat.map(x => `<div style="margin:6px 0"><b>${namen[x.s]}</b>: ${x.e} von ${x.f} im 1. Versuch<div class="balken"><i style="width:${x.f ? x.e / x.f * 100 : 0}%"></i></div></div>`).join("")}
+          <div class="leitfrage" style="margin-top:18px">4. Was bringt ein Diagnoseprotokoll – statt Teile auf Verdacht zu tauschen?</div>
+        </div>
+      </div>`;
+    const b = document.getElementById("m1Auf"); if (b) b.onclick = () => aendern(z => z.m1Auf = !z.m1Auf);
+  }
+
+  malen();
+})();
+</script>
+</body>
+</html>

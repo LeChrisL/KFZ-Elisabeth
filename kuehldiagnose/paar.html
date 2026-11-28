@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kühlsystem-Diagnose – Paar</title>
+<style>
+  :root { --dunkel: #1E1E2E; --teal: #2A9D8F; --orange: #E8533A; --grau: #f2f3f5; --rand: #d5d7dc; --ok: #2e8b57; --falsch: #c0392b; --gelb: #ffc107; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--dunkel); background: #fafafa; font-size: 17px; line-height: 1.45; }
+  header { background: var(--dunkel); color: #fff; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; position: sticky; top: 0; z-index: 5; }
+  header .t { font-weight: 700; }
+  header .p { font-size: 14px; opacity: .85; }
+  .schritte { display: flex; gap: 6px; padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--rand); overflow-x: auto; }
+  .schritte button { font: inherit; font-size: 13px; border: 1px solid var(--rand); background: #fff; border-radius: 16px; padding: 4px 11px; white-space: nowrap; color: #888; }
+  .schritte button.fertig { border-color: var(--teal); color: var(--teal); cursor: pointer; }
+  .schritte button.aktiv { background: var(--teal); color: #fff; border-color: var(--teal); }
+  main { max-width: 980px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 23px; margin: 4px 0 10px; }
+  h2 { font-size: 19px; margin: 18px 0 8px; }
+  .karte { background: #fff; border: 1px solid var(--rand); border-radius: 12px; padding: 14px 16px; margin: 12px 0; }
+  .wis { border-left: 6px solid var(--dunkel); }
+  .wis table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .wis td, .wis th { border-bottom: 1px solid #e6e6e6; padding: 6px 8px; text-align: left; vertical-align: top; }
+  .wis th { background: var(--grau); font-size: 13px; }
+  .wis .k { color: #666; width: 34%; }
+  .protokoll { background: #fff8e6; border: 2px dashed #e0a800; border-radius: 12px; padding: 12px 16px; margin: 14px 0; }
+  .protokoll b.kopf { display: block; margin-bottom: 4px; }
+  .protokoll label { display: flex; gap: 10px; align-items: center; margin-top: 8px; font-weight: 600; cursor: pointer; }
+  .protokoll input { width: 24px; height: 24px; }
+  .btn { font: inherit; font-weight: 600; border: none; border-radius: 10px; padding: 11px 18px; cursor: pointer; background: var(--teal); color: #fff; }
+  .btn.zweit { background: #fff; color: var(--dunkel); border: 2px solid var(--rand); }
+  .btn.orange { background: var(--orange); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .reihe { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  .rechts { justify-content: flex-end; }
+  textarea, input[type=text], input[type=number], select { font: inherit; width: 100%; border: 2px solid var(--rand); border-radius: 10px; padding: 9px 11px; background: #fff; }
+  textarea { min-height: 84px; resize: vertical; }
+  .zaehler { font-size: 12px; color: #888; text-align: right; }
+  /* Diagnosetester */
+  .tester { background: #1b2430; color: #e8edf2; border-radius: 14px; padding: 14px; margin: 12px 0; box-shadow: inset 0 0 0 3px #2c3846; }
+  .tester .kopf { display: flex; justify-content: space-between; font-size: 13px; color: #9fb0c2; margin-bottom: 10px; flex-wrap: wrap; gap: 6px; }
+  .tester .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tester .tabs button { font: inherit; font-size: 14px; border: 1px solid #415166; background: #243040; color: #e8edf2; border-radius: 8px; padding: 7px 10px; cursor: pointer; }
+  .tester .tabs button.an { background: var(--teal); border-color: var(--teal); }
+  .tester .tabs button.gesehen:not(.an)::after { content: " ✓"; color: #7fd3c7; }
+  .werte { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+  .wert { background: #243040; border-radius: 8px; padding: 8px 10px; }
+  .wert .n { font-size: 12px; color: #9fb0c2; }
+  .wert .z { font-family: ui-monospace, Consolas, monospace; font-size: 26px; font-weight: 700; }
+  .wert .z small { font-size: 14px; font-weight: 400; color: #9fb0c2; }
+  .wert.hoch .z { color: #ff8a73; }
+  .balken { height: 8px; background: #3a4757; border-radius: 4px; margin-top: 4px; overflow: hidden; }
+  .balken i { display: block; height: 100%; background: var(--teal); }
+  .meldung { margin-top: 10px; background: #7a1f12; color: #fff; border-radius: 8px; padding: 8px 12px; font-weight: 700; display: none; }
+  .meldung.an { display: block; }
+  .hinweisleer { color: #9fb0c2; font-style: italic; }
+  /* Fragen */
+  .frage { background: #fff; border: 2px solid var(--rand); border-radius: 12px; padding: 12px 14px; margin: 12px 0; }
+  .frage .ft { font-weight: 700; margin-bottom: 8px; }
+  .frage label { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; }
+  .frage label:hover { background: var(--grau); }
+  .frage input { width: 22px; height: 22px; margin-top: 2px; flex: none; }
+  .frage.richtig { border-color: var(--ok); }
+  .frage .rm { margin-top: 8px; padding: 8px 10px; border-radius: 8px; display: none; }
+  .frage .rm.ok { display: block; background: #e7f5ec; color: #1d5e3a; }
+  .frage .rm.nein { display: block; background: #fdecea; color: #8b2418; }
+  /* Hilfe */
+  .hilfe { margin: 14px 0; }
+  .hilfe .tipp { background: #fff3cd; border-radius: 10px; padding: 10px 12px; margin-top: 8px; }
+  .hilfe button { background: var(--gelb); color: var(--dunkel); }
+  /* Diagramm */
+  svg.diagramm { width: 100%; height: auto; background: #243040; border-radius: 8px; }
+  /* Elektrik */
+  .messknoepfe { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; margin-top: 10px; }
+  .messknoepfe button { font: inherit; font-size: 15px; text-align: left; border: 1px solid #415166; background: #243040; color: #e8edf2; border-radius: 8px; padding: 9px 11px; cursor: pointer; }
+  .messknoepfe button.gemessen { border-color: var(--teal); }
+  .messknoepfe button.gemessen::after { content: " ✓"; color: #7fd3c7; }
+  .multimeter { display: flex; gap: 14px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+  .anzeige { font-family: ui-monospace, Consolas, monospace; background: #c9d6a3; color: #1b2430; font-size: 38px; font-weight: 700; padding: 6px 16px; border-radius: 8px; min-width: 190px; text-align: right; box-shadow: inset 0 0 0 3px #8e9a6b; }
+  .messinfo { flex: 1; min-width: 230px; font-size: 15px; color: #cdd7e1; }
+  .mtab { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 15px; background: #fff; color: var(--dunkel); border-radius: 8px; overflow: hidden; }
+  .mtab td, .mtab th { border-bottom: 1px solid #e6e6e6; padding: 6px 8px; text-align: left; }
+  .mtab th { background: var(--grau); font-size: 13px; }
+  .bild { max-width: 100%; border-radius: 8px; border: 1px solid var(--rand); display: block; }
+  .quelle { font-size: 12px; color: #777; margin-top: 4px; }
+  .status { font-size: 14px; margin-top: 8px; }
+  .status.ok { color: var(--ok); } .status.fehler { color: var(--falsch); }
+  .mission { border-left: 6px solid #6f42c1; }
+  .mission h3 { margin: 0 0 6px; font-size: 18px; }
+  .versteckt { display: none !important; }
+  .mitte { text-align: center; }
+  .gross { font-size: 20px; }
+</style>
+</head>
+<body>
+<header><span class="t">🔧 Kfz-Werkstatt Lechtal · Auftrag 2026-11-0583</span><span class="p" id="kopfPaar"></span></header>
+<div class="schritte" id="schritte"></div>
+<main id="haupt"></main>
+
+<script src="js/einstellungen.js"></script>
+<script src="js/verbindung.js"></script>
+<script src="js/gemeinsam.js"></script>
+<script src="js/fall.js"></script>
+<script>
+(function () {
+  "use strict";
+  const F = window.FALL, E = kd.esc;
+  let code = kd.param("s", "");
+  const ANSICHTEN = [
+    { id: "auftrag", kurz: "Auftrag" }, { id: "p1", kurz: "1 Messwertblock" }, { id: "p2", kurz: "2 Stellglied" },
+    { id: "p3", kurz: "3 Elektrik" }, { id: "arbeiten", kurz: "Arbeiten" }, { id: "wis", kurz: "WIS-Eintrag" }, { id: "missionen", kurz: "Missionen" }
+  ];
+  let S = null; // Zustand dieses Paares
+  let verb = null;
+  const haupt = document.getElementById("haupt");
+
+  function schluessel() { return "kd-paar-" + code; }
+  function sichern() { kd.speichern(schluessel(), S); }
+
+  async function senden(obj) {
+    obj.paar = S.paar; obj.zeit = Date.now();
+    try { await verb.senden(obj); return true; }
+    catch (e) { return false; }
+  }
+
+  // ---------- Anmeldung ----------
+  function zeigeAnmeldung() {
+    document.getElementById("schritte").innerHTML = "";
+    haupt.innerHTML = `
+      <h1>Willkommen in der Werkstatt</h1>
+      <div class="karte">
+        <p>Ihr arbeitet zu zweit an einem iPad und füllt dabei euer <b>Diagnoseprotokoll</b> auf Papier aus.</p>
+        ${code ? "" : `<label>Sitzungscode (steht an der Tafel)<input type="text" id="aCode" autocapitalize="off" autocomplete="off" maxlength="8"></label>`}
+        <div class="reihe">
+          <label style="flex:1">Tisch-Nr.<select id="aTisch">${[1,2,3,4,5,6,7,8].map(n => `<option>${n}</option>`).join("")}</select></label>
+          <label style="flex:1">Paar<select id="aBu"><option>A</option><option>B</option><option>C</option></select></label>
+        </div>
+        <p class="zaehler" style="text-align:left">Bitte keine Namen eingeben – nur Tisch und Paar.</p>
+        <div class="reihe rechts"><button class="btn" id="aLos">Los geht’s</button></div>
+      </div>`;
+    document.getElementById("aLos").onclick = () => {
+      if (!code) code = (document.getElementById("aCode").value || "").trim().toLowerCase();
+      if (!code) { alertBox("Bitte den Sitzungscode eingeben."); return; }
+      const paar = document.getElementById("aTisch").value + document.getElementById("aBu").value;
+      start(paar);
+    };
+  }
+  function alertBox(t) { const d = document.createElement("div"); d.className = "status fehler"; d.textContent = t; haupt.appendChild(d); }
+
+  function start(paar) {
+    verb = kdVerbindung(code);
+    const alt = kd.laden(schluessel(), null);
+    S = (alt && alt.paar === paar) ? alt : { paar, ansicht: "auftrag", fertig: {}, versuche: {}, tipps: {}, protokoll: {}, gesehen: [], stellglied: 0, gemessen: [], fallOk: false, wis: { beanstandung: "", ursache: "", abhilfe: "" }, wisGesendet: false, verdacht: "", verdachtGesendet: false, missionen: {} };
+    sichern();
+    document.getElementById("kopfPaar").textContent = "Tisch/Paar " + paar + " · Code " + code;
+    if (!alt || alt.paar !== paar) senden({ typ: "anmeldung" });
+    zeige(S.ansicht);
+  }
+
+  // ---------- Navigation ----------
+  function erreichbar(id) {
+    const reihenfolge = ["auftrag", "p1", "p2", "p3", "arbeiten", "wis", "missionen"];
+    const i = reihenfolge.indexOf(id);
+    if (i <= 0) return true;
+    return !!S.fertig[reihenfolge[i - 1]];
+  }
+  function leiste() {
+    document.getElementById("schritte").innerHTML = ANSICHTEN.map(a => {
+      const kl = a.id === S.ansicht ? "aktiv" : (erreichbar(a.id) ? "fertig" : "");
+      return `<button class="${kl}" data-a="${a.id}" ${erreichbar(a.id) ? "" : "disabled"}>${E(a.kurz)}</button>`;
+    }).join("");
+    document.querySelectorAll(".schritte button[data-a]").forEach(b => b.onclick = () => { if (erreichbar(b.dataset.a)) zeige(b.dataset.a); });
+  }
+  function zeige(id) {
+    S.ansicht = id; sichern(); leiste();
+    ({ auftrag: vAuftrag, p1: vP1, p2: vP2, p3: vP3, arbeiten: vArbeiten, wis: vWis, missionen: vMissionen })[id]();
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- Bausteine ----------
+  function protokollBox(id, text, weiterZu) {
+    const an = !!S.protokoll[id];
+    return `<div class="protokoll"><b class="kopf">📋 Jetzt ins Diagnoseprotokoll</b>${text}
+      <label><input type="checkbox" id="prot_${id}" ${an ? "checked" : ""}> Haben wir ins Protokoll eingetragen.</label></div>
+      <div class="reihe rechts"><button class="btn" id="weiter_${id}" ${an ? "" : "disabled"}>Weiter: ${E(weiterZu)} →</button></div>`;
+  }
+  function protokollAktiv(id, schritt, weiter) {
+    const cb = document.getElementById("prot_" + id), bt = document.getElementById("weiter_" + id);
+    if (!cb) return;
+    cb.onchange = () => { S.protokoll[id] = cb.checked; sichern(); bt.disabled = !cb.checked; };
+    bt.onclick = () => {
+      if (!S.fertig[schritt]) {
+        S.fertig[schritt] = true; sichern();
+        senden({ typ: "fortschritt", schritt, erstversuch: erstversuch(schritt), tipps: S.tipps[schritt] || 0 });
+      }
+      zeige(weiter);
+    };
+  }
+  function hilfeBox(schritt) {
+    return `<div class="hilfe" id="hilfe_${schritt}"><button class="btn" id="hb_${schritt}">? Ich brauche Hilfe</button><div id="ht_${schritt}"></div></div>`;
+  }
+  function hilfeAktiv(schritt) {
+    const liste = F.tipps[schritt] || [];
+    const ziel = document.getElementById("ht_" + schritt), bt = document.getElementById("hb_" + schritt);
+    function malen() {
+      const n = S.tipps[schritt] || 0;
+      ziel.innerHTML = liste.slice(0, n).map((t, i) => `<div class="tipp"><b>Tipp ${i + 1}:</b> ${E(t)}</div>`).join("");
+      bt.textContent = n === 0 ? "? Ich brauche Hilfe" : (n < liste.length ? "? Nächster Tipp" : "Keine weiteren Tipps – fragt die Lehrkraft");
+      bt.disabled = n >= liste.length;
+    }
+    bt.onclick = () => { S.tipps[schritt] = (S.tipps[schritt] || 0) + 1; sichern(); senden({ typ: "tipp", schritt, nr: S.tipps[schritt] }); malen(); };
+    malen();
+  }
+  // Frage mit Auswertung; zaehlt Versuche pro Frage
+  function frageHTML(schritt, i, f) {
+    const typ = f.mehrfach ? "checkbox" : "radio";
+    const geloest = (S.versuche[schritt] || {})["g" + i];
+    return `<div class="frage ${geloest ? "richtig" : ""}" id="f_${schritt}_${i}">
+      <div class="ft">${E(f.text)}</div>
+      ${f.optionen.map((o, j) => `<label><input type="${typ}" name="n_${schritt}_${i}" value="${j}" ${geloest && f.ok.includes(j) ? "checked" : ""}> <span>${E(o)}</span></label>`).join("")}
+      <div class="reihe"><button class="btn zweit" data-pruef="${schritt}_${i}">Antwort prüfen</button></div>
+      <div class="rm ${geloest ? "ok" : ""}">${geloest ? "✔ Richtig." : ""}</div></div>`;
+  }
+  function fragenAktiv(schritt, liste, wennAlleRichtig) {
+    liste.forEach((f, i) => {
+      const box = document.getElementById(`f_${schritt}_${i}`);
+      box.querySelector("[data-pruef]").onclick = () => {
+        const gew = [...box.querySelectorAll("input:checked")].map(x => +x.value);
+        const rm = box.querySelector(".rm");
+        if (!gew.length) { rm.className = "rm nein"; rm.textContent = "Bitte zuerst eine Antwort wählen."; return; }
+        S.versuche[schritt] = S.versuche[schritt] || {};
+        const v = S.versuche[schritt];
+        const richtig = gew.length === f.ok.length && gew.every(x => f.ok.includes(x));
+        if (!v["g" + i]) v["q" + i] = (v["q" + i] || 0) + 1;
+        if (richtig) {
+          v["g" + i] = true; rm.className = "rm ok"; rm.textContent = "✔ Richtig.";
+          box.classList.add("richtig");
+        } else {
+          const r = f.rueck || {};
+          const falsch = gew.find(x => !f.ok.includes(x));
+          rm.className = "rm nein";
+          rm.textContent = "✘ Noch nicht. " + ((falsch !== undefined && r[falsch]) || r.allgemein || "Schaut euch die Werte noch einmal genau an.");
+        }
+        // Versuchszähler je Frage auf 1 = im ersten Versuch richtig
+        Object.keys(v).filter(k => k[0] === "q").forEach(k => { v[k] = v[k]; });
+        sichern();
+        if (liste.every((_, k) => v["g" + k])) {
+          // für die Auswertung: jede Frage Anzahl Versuche
+          const zus = {}; liste.forEach((_, k) => zus["f" + k] = v["q" + k] || 1);
+          S.versuche[schritt] = Object.assign(v, zus);
+          sichern();
+          wennAlleRichtig();
+        }
+      };
+    });
+    if (liste.every((_, k) => (S.versuche[schritt] || {})["g" + k])) wennAlleRichtig();
+  }
+  // Erstversuch-Auswertung nutzt nur die f-Schlüssel
+  function erstversuch(schritt) { const v = S.versuche[schritt] || {}; return Object.keys(v).filter(k => k[0] === "f").every(k => v[k] === 1); }
+
+  // ---------- Ansicht: Auftrag ----------
+  function vAuftrag() {
+    const A = F.auftrag;
+    haupt.innerHTML = `
+      <h1>Euer Auftrag</h1>
+      <div class="karte wis">
+        <table>
+          <tr><th colspan="2">WIS – Auftragsübersicht ${E(A.nr)}</th></tr>
+          <tr><td class="k">Fahrzeug</td><td>${E(A.fahrzeug)} · EZ ${E(A.ez)} · ${E(A.km)}</td></tr>
+          <tr><td class="k">Annahme</td><td>${E(A.annahme)}</td></tr>
+          <tr><td class="k">Kundenbeanstandung</td><td>${E(A.beanstandung)}</td></tr>
+        </table>
+      </div>
+      <div class="karte wis">
+        <table><tr><th>Datum</th><th>km</th><th>Fahrzeughistorie</th></tr>
+        ${F.historie.map(h => `<tr><td>${E(h[0])}</td><td>${E(h[1])}</td><td>${E(h[2])}</td></tr>`).join("")}</table>
+      </div>
+      <div class="karte wis">
+        <table><tr><th>Vorprüfung (Meister Gruber)</th><th>Ergebnis</th></tr>
+        ${F.vorpruefung.map(h => `<tr><td>${E(h[0])}</td><td>${E(h[1])}</td></tr>`).join("")}</table>
+      </div>
+      <div class="karte">
+        <h2 style="margin-top:0">Euer Verdacht</h2>
+        <p>Welches Bauteil ist eurer Meinung nach schuld – und warum? Ein Satz reicht.</p>
+        <textarea id="verdacht" maxlength="200" placeholder="Wir vermuten …, weil …">${E(S.verdacht)}</textarea>
+        <div class="reihe"><button class="btn orange" id="vSend">Verdacht an den Meister senden</button><span class="status" id="vStatus">${S.verdachtGesendet ? "✔ gesendet" : ""}</span></div>
+      </div>
+      ${hilfeBox("start")}
+      ${protokollBox("auftrag", "Kreuzt an: <b>Beanstandung bestätigt</b> und tragt die <b>Vorprüfung</b> ein (i. O. / n. i. O., Fehlerspeicher).", "Prüfschritt 1")}`;
+    hilfeAktiv("start");
+    document.getElementById("vSend").onclick = async () => {
+      const t = document.getElementById("verdacht").value.trim();
+      const st = document.getElementById("vStatus");
+      if (t.length < 3) { st.className = "status fehler"; st.textContent = "Bitte erst einen Verdacht schreiben."; return; }
+      S.verdacht = t; sichern();
+      st.className = "status"; st.textContent = "wird gesendet …";
+      const ok = await senden({ typ: "verdacht", text: t });
+      if (ok) { S.verdachtGesendet = true; sichern(); st.className = "status ok"; st.textContent = "✔ gesendet"; }
+      else { st.className = "status fehler"; st.textContent = "Senden fehlgeschlagen – bitte noch einmal tippen."; }
+      pruefeAuftragWeiter();
+    };
+    // „Weiter“ erst, wenn Verdacht gesendet UND Protokoll abgehakt
+    const cb = document.getElementById("prot_auftrag"), bt = document.getElementById("weiter_auftrag");
+    function pruefeAuftragWeiter() { bt.disabled = !(cb.checked && S.verdachtGesendet); }
+    cb.onchange = () => { S.protokoll.auftrag = cb.checked; sichern(); pruefeAuftragWeiter(); };
+    bt.onclick = () => { if (!S.fertig.auftrag) { S.fertig.auftrag = true; sichern(); senden({ typ: "fortschritt", schritt: "verdacht", erstversuch: true, tipps: S.tipps.start || 0 }); } zeige("p1"); };
+    pruefeAuftragWeiter();
+  }
+
+  // ---------- Ansicht: Prüfschritt 1 Messwertblock ----------
+  function vP1() {
+    haupt.innerHTML = `
+      <h1>Prüfschritt 1: Plausibilitätsprüfung Kennfeldregelung</h1>
+      <p>Meister Gruber hat bei der Probefahrt den Messwertblock aufgezeichnet. <b>Schaut euch alle vier Betriebszustände an.</b> Vergleicht jeweils Soll und Ist.</p>
+      <div class="tester">
+        <div class="kopf"><span>Diagnosetester · Motorelektronik · Messwertblock „Thermomanagement“</span><span>Aufzeichnung Probefahrt</span></div>
+        <div class="tabs" id="tabs">${F.messwertblock.map(z => `<button data-z="${z.id}" class="${S.gesehen.includes(z.id) ? "gesehen" : ""}">${E(z.name)}</button>`).join("")}</div>
+        <div id="anz"><p class="hinweisleer">Betriebszustand oben auswählen.</p></div>
+      </div>
+      <div id="p1fragen" class="${S.gesehen.length >= 4 ? "" : "versteckt"}">
+        <h2>Was zeigt der Messwertblock?</h2>
+        ${F.fragen.p1.map((f, i) => frageHTML("p1", i, f)).join("")}
+      </div>
+      <div id="p1prot" class="versteckt">${protokollBox("p1", "Tragt in <b>Prüfschritt 1</b> für alle vier Betriebszustände Last, Tastverhältnis, Soll und Ist ein, kreuzt „plausibel“ an und schreibt die <b>Auswertung</b> (3 Zeilen): Wann wird die Heizung bestromt, welche Temperatur wird dann eingestellt – und wo weichen Soll und Ist ab?", "Prüfschritt 2")}</div>
+      ${hilfeBox("p1")}`;
+    hilfeAktiv("p1");
+    document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
+      document.querySelectorAll("#tabs button").forEach(x => x.classList.remove("an")); b.classList.add("an");
+      if (!S.gesehen.includes(b.dataset.z)) { S.gesehen.push(b.dataset.z); sichern(); b.classList.add("gesehen"); }
+      zeigeZustand(F.messwertblock.find(z => z.id === b.dataset.z));
+      if (S.gesehen.length >= 4) document.getElementById("p1fragen").classList.remove("versteckt");
+    });
+    fragenAktiv("p1", F.fragen.p1, () => { document.getElementById("p1prot").classList.remove("versteckt"); protokollAktiv("p1", "p1", "p2"); });
+  }
+  function zeigeZustand(z) {
+    const hoch = z.ist > z.soll + 3;
+    document.getElementById("anz").innerHTML = `
+      <div class="werte">
+        <div class="wert"><div class="n">Motordrehzahl</div><div class="z">${z.n} <small>1/min</small></div></div>
+        <div class="wert"><div class="n">Motorlast</div><div class="z">${z.last} <small>%</small></div><div class="balken"><i style="width:${z.last}%"></i></div></div>
+        <div class="wert"><div class="n">Geschwindigkeit</div><div class="z">${z.v} <small>km/h</small></div></div>
+        <div class="wert"><div class="n">Tastverhältnis Thermostatheizung</div><div class="z">${z.tv} <small>%</small></div><div class="balken"><i style="width:${z.tv}%"></i></div></div>
+        <div class="wert"><div class="n">Kühlmitteltemperatur Soll (Kennfeld)</div><div class="z">${z.soll} <small>°C</small></div></div>
+        <div class="wert ${hoch ? "hoch" : ""}"><div class="n">Kühlmitteltemperatur Ist (Motoraustritt)</div><div class="z">${z.ist} <small>°C</small></div></div>
+        <div class="wert"><div class="n">Kühlmitteltemperatur Kühlerausgang</div><div class="z">${z.ka} <small>°C</small></div></div>
+        <div class="wert"><div class="n">Kühlerlüfter</div><div class="z" style="font-size:19px">${E(z.luefter)}</div></div>
+      </div>
+      <div class="meldung ${z.meldung ? "an" : ""}">⚠ Kombiinstrument: „Motor heiß – bitte Geschwindigkeit reduzieren“</div>`;
+  }
+
+  // ---------- Ansicht: Prüfschritt 2 Stellglieddiagnose ----------
+  function vP2() {
+    const SG = F.stellglied;
+    haupt.innerHTML = `
+      <h1>Prüfschritt 2: Stellglieddiagnose Kennfeldthermostat</h1>
+      <p>Der Motor ist betriebswarm. Mit dem Diagnosetester wird die Thermostatheizung zu <b>100 %</b> angesteuert. Beobachtet die Temperatur am <b>Kühlerausgang</b>: Wird sie warm, ist der Weg zum Kühler offen.</p>
+      <div class="karte"><b>So ist der Kennfeldthermostat aufgebaut</b><img class="bild" src="img/kennfeldthermostat_fkb236.png" alt="Schnittbild Kennfeldthermostat mit Heizwendel"><div class="quelle">Fachkunde Kraftfahrzeugtechnik, S. 236, Bild 1 © Verlag Europa-Lehrmittel</div></div>
+      <div class="tester">
+        <div class="kopf"><span>Diagnosetester · Stellglieddiagnose · Kennfeldthermostat (Heizung)</span><span id="uhr">0:00 min</span></div>
+        <div class="werte">
+          <div class="wert"><div class="n">Ansteuerung Thermostatheizung</div><div class="z" id="sgTv">0 <small>%</small></div></div>
+          <div class="wert"><div class="n">Kühlmitteltemperatur Motoraustritt</div><div class="z" id="sgM">${SG.start.motor} <small>°C</small></div></div>
+          <div class="wert"><div class="n">Kühlmitteltemperatur Kühlerausgang</div><div class="z" id="sgK">${SG.start.kuehler} <small>°C</small></div></div>
+        </div>
+        <div style="margin-top:10px">${diagrammSVG()}</div>
+        <div class="reihe">
+          <button class="btn" id="sgStart">▶ Stellglied 100 % ansteuern (3 min)</button>
+          <button class="btn zweit" id="sgWeiter" ${S.stellglied >= 1 ? "" : "disabled"}>▶ Motor weiter belasten (Prüfstand)</button>
+        </div>
+        <p id="sgInfo" class="messinfo" style="margin-top:10px">${S.stellglied >= 1 ? E(SG.referenz) : ""}</p>
+      </div>
+      <div id="p2fragen" class="${S.stellglied >= 2 ? "" : "versteckt"}">
+        <h2>Was zeigt die Stellglieddiagnose?</h2>
+        ${F.fragen.p2.map((f, i) => frageHTML("p2", i, f)).join("")}
+      </div>
+      <div id="p2prot" class="versteckt">${protokollBox("p2", "Tragt in <b>Prüfschritt 2</b> die Temperaturen vor und nach der Ansteuerung ein, den <b>Öffnungsbeginn</b> (Soll und Ist) und kreuzt die Reaktion des Thermostats an.", "Prüfschritt 3")}</div>
+      ${hilfeBox("p2")}`;
+    hilfeAktiv("p2");
+    const pM = [], pK = [];
+    if (S.stellglied >= 1) { for (let t = 0; t <= 180; t += 10) { pM.push([t, 101]); pK.push([t, t < 180 ? 63 + t / 180 : 64]); } }
+    if (S.stellglied >= 2) { kurveWeiter(pM, pK); }
+    zeichne(pM, pK, S.stellglied >= 1);
+    if (S.stellglied >= 1) { setzeWerte(100, pM[pM.length - 1][1], pK[pK.length - 1][1]); document.getElementById("uhr").textContent = S.stellglied >= 2 ? "Prüfstand" : "3:00 min"; }
+    document.getElementById("sgStart").onclick = () => animiere(0);
+    document.getElementById("sgWeiter").onclick = () => animiere(1);
+    fragenAktiv("p2", F.fragen.p2, () => { document.getElementById("p2prot").classList.remove("versteckt"); protokollAktiv("p2", "p2", "p3"); });
+  }
+  function kurveWeiter(pM, pK) {
+    // Motor steigt von 101 auf 110 °C; Kühlerausgang bleibt kalt bis 106 °C, dann steigt er
+    for (let i = 1; i <= 18; i++) {
+      const t = 180 + i * 10, m = Math.min(110, 101 + i * 0.5);
+      const k = m < F.stellglied.oeffnetBei ? 64 + i * 0.1 : Math.min(96, 66 + (m - F.stellglied.oeffnetBei + 0.5) * 9);
+      pM.push([t, +m.toFixed(1)]); pK.push([t, +k.toFixed(1)]);
+    }
+  }
+  function setzeWerte(tv, m, k) {
+    document.getElementById("sgTv").innerHTML = tv + " <small>%</small>";
+    document.getElementById("sgM").innerHTML = Math.round(m) + " <small>°C</small>";
+    document.getElementById("sgK").innerHTML = Math.round(k) + " <small>°C</small>";
+  }
+  function animiere(phase) {
+    const bS = document.getElementById("sgStart"), bW = document.getElementById("sgWeiter");
+    bS.disabled = true; bW.disabled = true;
+    const pM = [], pK = [];
+    if (phase === 1) { for (let t = 0; t <= 180; t += 10) { pM.push([t, 101]); pK.push([t, 63 + t / 180]); } }
+    const ziel = [], zielK = [];
+    if (phase === 0) { for (let t = 0; t <= 180; t += 10) { ziel.push([t, 101]); zielK.push([t, 63 + t / 180]); } }
+    else { kurveWeiter(ziel, zielK); }
+    let i = 0;
+    const takt = setInterval(() => {
+      if (i >= ziel.length) {
+        clearInterval(takt);
+        if (phase === 0) { S.stellglied = Math.max(S.stellglied, 1); document.getElementById("sgInfo").textContent = F.stellglied.referenz; }
+        else { S.stellglied = 2; document.getElementById("p2fragen").classList.remove("versteckt"); document.getElementById("uhr").textContent = "Prüfstand"; }
+        sichern(); bS.disabled = false; bW.disabled = false; return;
+      }
+      pM.push(ziel[i]); pK.push(zielK[i]);
+      setzeWerte(100, ziel[i][1], zielK[i][1]);
+      const t = ziel[i][0];
+      document.getElementById("uhr").textContent = phase === 0 ? (Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0") + " min") : "Prüfstand";
+      zeichne(pM, pK, true);
+      i++;
+    }, phase === 0 ? 600 : 650);
+  }
+  function diagrammSVG() {
+    return `<svg class="diagramm" id="dia" viewBox="0 0 640 260"></svg>
+      <div class="quelle" style="color:#9fb0c2">— rot: Motoraustritt · — blau: Kühlerausgang · - - grau: Referenz intaktes Fahrzeug (Kühlerausgang)</div>`;
+  }
+  function zeichne(pM, pK, referenz) {
+    const svg = document.getElementById("dia"); if (!svg) return;
+    const x0 = 50, x1 = 620, y0 = 230, y1 = 15, tMax = 360, tMin = 0, vMin = 50, vMax = 120;
+    const X = t => x0 + (t - tMin) / (tMax - tMin) * (x1 - x0), Y = v => y0 - (v - vMin) / (vMax - vMin) * (y0 - y1);
+    let h = "";
+    for (let v = 50; v <= 120; v += 10) h += `<line x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}" stroke="#34404f"/><text x="${x0 - 8}" y="${Y(v) + 4}" fill="#9fb0c2" font-size="12" text-anchor="end">${v}</text>`;
+    h += `<text x="${x0}" y="${y1 - 2}" fill="#9fb0c2" font-size="12">°C</text>`;
+    h += `<line x1="${X(180)}" x2="${X(180)}" y1="${y1}" y2="${y0}" stroke="#5a6b80" stroke-dasharray="4 4"/><text x="${X(90)}" y="${y0 + 18}" fill="#9fb0c2" font-size="12" text-anchor="middle">Stellglied 100 % (3 min)</text><text x="${X(270)}" y="${y0 + 18}" fill="#9fb0c2" font-size="12" text-anchor="middle">weiter belasten</text>`;
+    h += `<line x1="${x0}" x2="${x1}" y1="${Y(106)}" y2="${Y(106)}" stroke="#7a5b2a" stroke-dasharray="2 4"/><text x="${x1}" y="${Y(106) - 4}" fill="#c9a36b" font-size="11" text-anchor="end">106 °C</text>`;
+    h += `<line x1="${x0}" x2="${x1}" y1="${Y(95)}" y2="${Y(95)}" stroke="#2f6b63" stroke-dasharray="2 4"/><text x="${x1}" y="${Y(95) - 4}" fill="#7fd3c7" font-size="11" text-anchor="end">95 °C</text>`;
+    if (referenz) h += `<polyline fill="none" stroke="#8d99a8" stroke-width="2" stroke-dasharray="6 5" points="${[[0, 63], [30, 70], [60, 86], [90, 89], [180, 90]].map(p => X(p[0]) + "," + Y(p[1])).join(" ")}"/>`;
+    const linie = (pts, farbe) => pts.length ? `<polyline fill="none" stroke="${farbe}" stroke-width="3" points="${pts.map(p => X(p[0]) + "," + Y(p[1])).join(" ")}"/>` : "";
+    h += linie(pM, "#ff7a63") + linie(pK, "#5aa9ff");
+    svg.innerHTML = h;
+  }
+
+  // ---------- Ansicht: Prüfschritt 3 Elektrik ----------
+  function vP3() {
+    const SF = F.spannungsfall;
+    haupt.innerHTML = `
+      <h1>Prüfschritt 3: Elektrische Prüfung Thermostatheizung</h1>
+      <p>Das Steuergerät steuert an – aber kommt die Energie auch an der Heizwendel an? <b>Messt alle drei Werte</b> und macht die Sichtprüfung.</p>
+      <div class="tester">
+        <div class="kopf"><span>Multimeter · Thermostatheizung</span><span>Messpunkte</span></div>
+        ${schaltbildSVG()}
+        <div class="messknoepfe">
+          ${F.elektrik.map(m => `<button data-m="${m.id}" class="${S.gemessen.includes(m.id) ? "gemessen" : ""}">${E(m.name)}</button>`).join("")}
+          <button data-m="sicht" class="${S.gemessen.includes("sicht") ? "gemessen" : ""}">Sichtprüfung Stecker</button>
+        </div>
+        <div class="multimeter"><div class="anzeige" id="mmAnz">– – –</div><div class="messinfo" id="mmInfo">Messung auswählen.</div></div>
+        <table class="mtab"><tr><th>Messung</th><th>Soll</th><th>Ist</th></tr>
+          ${F.elektrik.map(m => `<tr><td>${E(m.name)}</td><td>${E(m.soll)}</td><td id="ist_${m.id}">${S.gemessen.includes(m.id) ? E(m.wert + " " + m.einheit) : "–"}</td></tr>`).join("")}
+          <tr><td>Sichtprüfung Stecker</td><td>keine Korrosion</td><td id="ist_sicht">${S.gemessen.includes("sicht") ? "Befund siehe oben ↑" : "–"}</td></tr>
+        </table>
+      </div>
+      <div id="p3rechnen" class="karte ${S.gemessen.length >= 4 ? "" : "versteckt"}">
+        <b>Spannungsfall am Stecker</b> (Soll: ${E(SF.soll)}) – rechnet selbst:
+        <div class="reihe"><input type="text" inputmode="decimal" id="sf" style="max-width:160px" placeholder="z. B. 0,3" value="${S.fallOk ? SF.wert : ""}"><span>V</span><button class="btn zweit" id="sfPruef">Prüfen</button><span class="status" id="sfSt">${S.fallOk ? "✔ Richtig: 13,8 V − 7,9 V = 5,9 V" : ""}</span></div>
+      </div>
+      <div id="p3fragen" class="${S.fallOk ? "" : "versteckt"}">
+        ${F.fragen.p3.map((f, i) => frageHTML("p3", i, f)).join("")}
+      </div>
+      <div id="p3prot" class="versteckt">${protokollBox("p3", "Tragt in <b>Prüfschritt 3</b> alle Messwerte mit Soll und Ist ein, den <b>Spannungsfall</b>, bewertet i. O. / n. i. O. und kreuzt das Ergebnis der <b>Sichtprüfung</b> an.", "Erforderliche Arbeiten")}</div>
+      ${hilfeBox("p3")}`;
+    hilfeAktiv("p3");
+    document.querySelectorAll(".messknoepfe button").forEach(b => b.onclick = () => messen(b.dataset.m, b));
+    document.getElementById("sfPruef").onclick = () => {
+      const w = parseFloat(String(document.getElementById("sf").value).replace(",", "."));
+      const st = document.getElementById("sfSt");
+      S.versuche.p3 = S.versuche.p3 || {};
+      if (!S.fallOk) S.versuche.p3.qr = (S.versuche.p3.qr || 0) + 1;
+      if (w >= SF.min && w <= SF.max) { S.fallOk = true; S.versuche.p3.fr = S.versuche.p3.qr || 1; st.className = "status ok"; st.textContent = "✔ Richtig: 13,8 V − 7,9 V = 5,9 V – Soll höchstens 0,5 V!"; document.getElementById("p3fragen").classList.remove("versteckt"); }
+      else { st.className = "status fehler"; st.textContent = "✘ Noch nicht. Spannung vor dem Stecker minus Spannung an der Heizwendel."; }
+      sichern();
+    };
+    fragenAktiv("p3", F.fragen.p3, () => { document.getElementById("p3prot").classList.remove("versteckt"); protokollAktiv("p3", "p3", "arbeiten"); });
+  }
+  function schaltbildSVG() {
+    return `<svg viewBox="0 0 640 150" style="width:100%;height:auto;background:#243040;border-radius:8px">
+      <rect x="20" y="40" width="130" height="70" rx="8" fill="#2c3846" stroke="#9fb0c2" stroke-width="2"/>
+      <text x="85" y="70" fill="#e8edf2" font-size="14" text-anchor="middle">Motor-</text><text x="85" y="88" fill="#e8edf2" font-size="14" text-anchor="middle">steuergerät</text>
+      <line x1="150" y1="60" x2="300" y2="60" stroke="#e8edf2" stroke-width="3"/><line x1="150" y1="92" x2="300" y2="92" stroke="#e8edf2" stroke-width="3"/>
+      <rect x="300" y="45" width="46" height="62" rx="5" fill="#3b4a5c" stroke="#ffcf66" stroke-width="2.5"/>
+      <text x="323" y="128" fill="#ffcf66" font-size="13" text-anchor="middle">Stecker</text>
+      <line x1="346" y1="60" x2="440" y2="60" stroke="#e8edf2" stroke-width="3"/><line x1="346" y1="92" x2="440" y2="92" stroke="#e8edf2" stroke-width="3"/>
+      <rect x="440" y="30" width="170" height="92" rx="10" fill="#2c3846" stroke="#9fb0c2" stroke-width="2"/>
+      <path d="M470,76 l10,-14 l10,28 l10,-28 l10,28 l10,-28 l10,28 l10,-14" fill="none" stroke="#ff7a63" stroke-width="3"/>
+      <line x1="440" y1="60" x2="470" y2="76" stroke="#e8edf2" stroke-width="2"/><line x1="440" y1="92" x2="540" y2="76" stroke="#e8edf2" stroke-width="2" opacity="0"/>
+      <text x="525" y="112" fill="#e8edf2" font-size="13" text-anchor="middle">Kennfeldthermostat</text><text x="525" y="50" fill="#ff9c88" font-size="12" text-anchor="middle">Heizwendel</text>
+      <circle cx="240" cy="60" r="7" fill="#5aa9ff"/><text x="240" y="44" fill="#5aa9ff" font-size="12" text-anchor="middle">vor dem Stecker</text>
+      <circle cx="395" cy="60" r="7" fill="#7fd3c7"/><text x="395" y="44" fill="#7fd3c7" font-size="12" text-anchor="middle">an der Heizwendel</text>
+    </svg>`;
+  }
+  function messen(id, btn) {
+    const anz = document.getElementById("mmAnz"), info = document.getElementById("mmInfo");
+    anz.textContent = "…";
+    setTimeout(() => {
+      if (id === "sicht") {
+        anz.textContent = "👁";
+        info.innerHTML = "<b>Sichtprüfung Stecker:</b> " + E(F.sichtpruefung);
+        document.getElementById("ist_sicht").textContent = "grünlich-weißer Belag, Feuchtigkeit";
+      } else {
+        const m = F.elektrik.find(x => x.id === id);
+        anz.textContent = m.wert + " " + m.einheit;
+        info.innerHTML = "<b>" + E(m.name) + ":</b> " + E(m.wie) + "<br><span style='color:#9fb0c2'>Soll: " + E(m.soll) + "</span>";
+        document.getElementById("ist_" + id).textContent = m.wert + " " + m.einheit;
+      }
+      if (!S.gemessen.includes(id)) { S.gemessen.push(id); sichern(); }
+      btn.classList.add("gemessen");
+      if (S.gemessen.length >= 4) document.getElementById("p3rechnen").classList.remove("versteckt");
+    }, 700);
+  }
+
+  // ---------- Ansicht: Arbeiten ----------
+  function vArbeiten() {
+    haupt.innerHTML = `
+      <h1>Erforderliche Arbeiten</h1>
+      <p>Jetzt wisst ihr, was defekt ist. Was muss die Werkstatt tun?</p>
+      ${F.fragen.arbeiten.map((f, i) => frageHTML("arbeiten", i, f)).join("")}
+      <div id="arbProt" class="versteckt">${protokollBox("arbeiten", "Kreuzt im Protokoll bei <b>Erforderliche Arbeiten</b> die richtigen Arbeiten an.", "WIS-Eintrag")}</div>`;
+    fragenAktiv("arbeiten", F.fragen.arbeiten, () => { document.getElementById("arbProt").classList.remove("versteckt"); protokollAktiv("arbeiten", "arbeiten", "wis"); });
+  }
+
+  // ---------- Ansicht: WIS-Eintrag ----------
+  function vWis() {
+    const W = S.wis;
+    const feld = (id, titel, ph) => `<div class="karte"><b>${titel}</b><textarea id="w_${id}" maxlength="300" placeholder="${E(ph)}">${E(W[id])}</textarea><div class="zaehler" id="z_${id}"></div></div>`;
+    haupt.innerHTML = `
+      <h1>WIS-Eintrag</h1>
+      <p>Schreibt euren Eintrag erst ins <b>Protokoll</b>, dann hier ab und sendet ihn an Meister Gruber. Er wird mit der Klasse besprochen.</p>
+      ${feld("beanstandung", "Beanstandung", "Was hat der Kunde bemerkt? Bestätigt?")}
+      ${feld("ursache", "Ursache", "Was ist defekt – und wie führt das zum Fehler? Messwert nennen.")}
+      ${feld("abhilfe", "Abhilfe", "Was wird repariert – und wie wird kontrolliert?")}
+      ${hilfeBox("wis")}
+      <div class="reihe rechts"><span class="status" id="wSt">${S.wisGesendet ? "✔ gesendet – ihr könnt noch ändern und erneut senden." : ""}</span><button class="btn orange gross" id="wSend">WIS-Eintrag senden</button></div>`;
+    hilfeAktiv("wis");
+    ["beanstandung", "ursache", "abhilfe"].forEach(id => {
+      const t = document.getElementById("w_" + id), z = document.getElementById("z_" + id);
+      const upd = () => { z.textContent = t.value.length + " / 300"; S.wis[id] = t.value; sichern(); };
+      t.oninput = upd; upd();
+    });
+    document.getElementById("wSend").onclick = async () => {
+      const st = document.getElementById("wSt");
+      if (["beanstandung", "ursache", "abhilfe"].some(k => S.wis[k].trim().length < 5)) { st.className = "status fehler"; st.textContent = "Bitte alle drei Felder ausfüllen."; return; }
+      st.className = "status"; st.textContent = "wird gesendet …";
+      const ok = await senden({ typ: "wis", beanstandung: S.wis.beanstandung.trim(), ursache: S.wis.ursache.trim(), abhilfe: S.wis.abhilfe.trim() });
+      if (ok) {
+        const erstes = !S.wisGesendet;
+        S.wisGesendet = true; S.fertig.wis = true; sichern();
+        if (erstes) senden({ typ: "fortschritt", schritt: "wis", erstversuch: true, tipps: S.tipps.wis || 0 });
+        st.className = "status ok"; st.textContent = "✔ gesendet – ihr könnt noch ändern und erneut senden.";
+        leiste();
+        if (erstes) setTimeout(() => zeige("missionen"), 900);
+      } else { st.className = "status fehler"; st.textContent = "Senden fehlgeschlagen – bitte noch einmal tippen."; }
+    };
+  }
+
+  // ---------- Ansicht: Missionen ----------
+  function vMissionen() {
+    haupt.innerHTML = `
+      <h1>🦸 Ihr seid fertig – wählt eine Mission</h1>
+      <p>Euer WIS-Eintrag ist bei Meister Gruber. Bis zur Besprechung könnt ihr Missionen lösen. Kontrolliert vorher noch einmal euer Protokoll.</p>
+      ${F.missionen.map(m => missionHTML(m)).join("")}`;
+    F.missionen.forEach(m => missionAktiv(m));
+  }
+  function missionHTML(m) {
+    const st = S.missionen[m.nr] || {};
+    let inhalt = "";
+    if (m.optionen) inhalt += m.optionen.map((o, j) => `<label style="display:flex;gap:10px;padding:6px 0"><input type="radio" name="m${m.nr}" value="${j}" ${st.wahl === j ? "checked" : ""} style="width:22px;height:22px"> <span>${E(o)}</span></label>`).join("");
+    if (m.begruendung) inhalt += `<textarea id="mb${m.nr}" maxlength="200" placeholder="Begründung in einem Satz">${E(st.text || "")}</textarea>`;
+    if (m.zahl) inhalt += `<div class="reihe"><span>Schätzung:</span><input type="text" inputmode="decimal" id="ms${m.nr}" style="max-width:110px" value="${E(st.schaetzung || "")}"><span>%</span><span>Gerechnet:</span><input type="text" inputmode="decimal" id="mz${m.nr}" style="max-width:110px" value="${E(st.zahl || "")}"><span>% fehlen</span></div>`;
+    return `<div class="karte mission" id="m_${m.nr}"><h3>Mission ${m.nr}: ${E(m.titel)}</h3><p>${E(m.text)}</p>${inhalt}
+      <div class="reihe"><button class="btn" data-m="${m.nr}">Prüfen und senden</button><span class="status" id="mst${m.nr}">${st.ok ? "✔ gelöst und gesendet" : ""}</span></div></div>`;
+  }
+  function missionAktiv(m) {
+    const box = document.getElementById("m_" + m.nr);
+    box.querySelector("[data-m]").onclick = async () => {
+      const st = document.getElementById("mst" + m.nr);
+      const daten = S.missionen[m.nr] || {};
+      let ok = true, antwort = "";
+      if (m.optionen) {
+        const w = box.querySelector("input[type=radio]:checked");
+        if (!w) { st.className = "status fehler"; st.textContent = "Bitte eine Antwort wählen."; return; }
+        daten.wahl = +w.value; ok = m.ok.includes(daten.wahl); antwort = m.optionen[daten.wahl];
+      }
+      if (m.begruendung) { daten.text = document.getElementById("mb" + m.nr).value.trim(); antwort += (daten.text ? " – " + daten.text : ""); }
+      if (m.zahl) {
+        daten.schaetzung = document.getElementById("ms" + m.nr).value; daten.zahl = document.getElementById("mz" + m.nr).value;
+        const z = parseFloat(String(daten.zahl).replace(",", "."));
+        ok = z >= m.zahl.min && z <= m.zahl.max; antwort = "geschätzt " + daten.schaetzung + " %, gerechnet " + daten.zahl + " %";
+      }
+      S.missionen[m.nr] = daten; sichern();
+      if (!ok) { st.className = "status fehler"; st.textContent = "✘ Noch nicht – versucht es noch einmal."; return; }
+      daten.ok = true; sichern();
+      st.className = "status ok"; st.textContent = "✔ Richtig! " + (m.zahl ? m.zahl.loesung : "") + " Wird gesendet …";
+      const gesendet = await senden({ typ: "mission", nr: m.nr, antwort: antwort.slice(0, 300) });
+      st.textContent = gesendet ? "✔ gelöst und gesendet. " + (m.zahl ? m.zahl.loesung : "") : "Gelöst – Senden fehlgeschlagen, bitte noch einmal tippen.";
+    };
+  }
+
+  // ---------- Start ----------
+  const gemerkt = code ? kd.laden("kd-paar-" + code, null) : null;
+  if (gemerkt && gemerkt.paar) start(gemerkt.paar); else zeigeAnmeldung();
+})();
+</script>
+</body>
+</html>
