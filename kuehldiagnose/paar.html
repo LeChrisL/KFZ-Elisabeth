@@ -32,6 +32,9 @@
   .btn.zweit { background: #fff; color: var(--dunkel); border: 2px solid var(--rand); }
   .btn.orange { background: var(--orange); }
   .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .buehnen { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; }
+  .buehnen .btn { padding: 14px 6px; font-size: 17px; }
+  .buehnen small { font-weight: 400; font-size: 12px; }
   .reihe { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
   .rechts { justify-content: flex-end; }
   textarea, input[type=text], input[type=number], select { font: inherit; width: 100%; border: 2px solid var(--rand); border-radius: 10px; padding: 9px 11px; background: #fff; }
@@ -125,35 +128,63 @@
   }
 
   // ---------- Anmeldung ----------
+  const BUEHNEN = 16;
+  let belegt = new Set(), anmeldeVerb = null;
   function zeigeAnmeldung() {
     document.getElementById("schritte").innerHTML = "";
+    if (!code) {
+      haupt.innerHTML = `
+        <h1>Willkommen in der Werkstatt</h1>
+        <div class="karte">
+          <p>Ihr arbeitet zu zweit an einem iPad und füllt dabei euer <b>Diagnoseprotokoll</b> auf Papier aus.</p>
+          <label>Sitzungscode (steht an der Tafel)<input type="text" id="aCode" autocapitalize="off" autocomplete="off" maxlength="8"></label>
+          <div class="reihe rechts"><button class="btn" id="aWeiter">Weiter</button></div>
+        </div>`;
+      document.getElementById("aWeiter").onclick = () => {
+        code = (document.getElementById("aCode").value || "").trim().toLowerCase();
+        if (!code) { alertBox("Bitte den Sitzungscode eingeben."); return; }
+        const gemerkt = kd.laden("kd-paar-" + code, null);
+        if (gemerkt && gemerkt.paar) start(gemerkt.paar); else buehnenWahl();
+      };
+      return;
+    }
+    buehnenWahl();
+  }
+  function buehnenWahl() {
+    if (!anmeldeVerb) {
+      anmeldeVerb = kdVerbindung(code);
+      anmeldeVerb.abonnieren(n => { if (n && n.typ === "anmeldung" && n.paar && !n.test) { belegt.add(String(n.paar)); if (!S) zeichneBuehnen(); } });
+    }
     haupt.innerHTML = `
       <h1>Willkommen in der Werkstatt</h1>
       <div class="karte">
         <p>Ihr arbeitet zu zweit an einem iPad und füllt dabei euer <b>Diagnoseprotokoll</b> auf Papier aus.</p>
-        ${code ? "" : `<label>Sitzungscode (steht an der Tafel)<input type="text" id="aCode" autocapitalize="off" autocomplete="off" maxlength="8"></label>`}
-        <div class="reihe">
-          <label style="flex:1">Tisch-Nr.<select id="aTisch">${[1,2,3,4,5,6,7,8].map(n => `<option>${n}</option>`).join("")}</select></label>
-          <label style="flex:1">Paar<select id="aBu"><option>A</option><option>B</option><option>C</option></select></label>
-        </div>
-        <p class="zaehler" style="text-align:left">Bitte keine Namen eingeben – nur Tisch und Paar.</p>
-        <div class="reihe rechts"><button class="btn" id="aLos">Los geht’s</button></div>
+        <p><b>Wählt eine freie Hebebühne.</b> Graue Bühnen sind schon belegt.</p>
+        <div id="buehnen" class="buehnen"></div><div id="bWahl"></div>
+        <p class="zaehler" style="text-align:left">Keine Namen – eure Hebebühne ist eure Kennung für die ganze Stunde.</p>
       </div>`;
-    document.getElementById("aLos").onclick = () => {
-      if (!code) code = (document.getElementById("aCode").value || "").trim().toLowerCase();
-      if (!code) { alertBox("Bitte den Sitzungscode eingeben."); return; }
-      const paar = document.getElementById("aTisch").value + document.getElementById("aBu").value;
-      start(paar);
-    };
+    zeichneBuehnen();
+  }
+  function zeichneBuehnen() {
+    const d = document.getElementById("buehnen"); if (!d) return;
+    d.innerHTML = Array.from({ length: BUEHNEN }, (_, i) => String(i + 1)).map(n =>
+      `<button class="btn ${belegt.has(n) ? "zweit" : ""}" data-b="${n}" ${belegt.has(n) ? "disabled" : ""}>🔧 Bühne ${n}${belegt.has(n) ? "<br><small>belegt</small>" : ""}</button>`).join("");
+    d.querySelectorAll("button[data-b]").forEach(b => b.onclick = () => {
+      const n = b.dataset.b;
+      if (belegt.has(n)) return;
+      const w = document.getElementById("bWahl");
+      w.innerHTML = `<div class="reihe rechts" style="align-items:center;gap:10px"><span>Hebebühne <b>${n}</b> übernehmen? Das lässt sich später nicht mehr ändern.</span><button class="btn" id="bJa">Ja, los geht’s</button></div>`;
+      document.getElementById("bJa").onclick = () => { if (belegt.has(n)) { zeichneBuehnen(); w.innerHTML = "<p class='status fehler'>Bühne " + n + " ist gerade belegt worden – bitte eine andere wählen.</p>"; return; } start(n); };
+    });
   }
   function alertBox(t) { const d = document.createElement("div"); d.className = "status fehler"; d.textContent = t; haupt.appendChild(d); }
 
   function start(paar) {
-    verb = kdVerbindung(code);
+    verb = anmeldeVerb || kdVerbindung(code);
     const alt = kd.laden(schluessel(), null);
     S = (alt && alt.paar === paar) ? alt : { paar, ansicht: "auftrag", fertig: {}, versuche: {}, tipps: {}, protokoll: {}, gesehen: [], stellglied: 0, gemessen: [], fallOk: false, wis: { beanstandung: "", ursache: "", abhilfe: "" }, wisGesendet: false, verdacht: "", verdachtGesendet: false, missionen: {} };
     sichern();
-    document.getElementById("kopfPaar").textContent = "Tisch/Paar " + paar + " · Code " + code;
+    document.getElementById("kopfPaar").textContent = "Hebebühne " + paar + " · Code " + code;
     if (!alt || alt.paar !== paar) senden({ typ: "anmeldung" });
     zeige(S.ansicht);
   }

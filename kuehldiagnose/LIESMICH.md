@@ -25,7 +25,7 @@ Adresse danach: `https://lechrisl.github.io/KFZ-Elisabeth/kuehldiagnose/`
 Am Ende „Bild speichern“ (PNG für Mebis).
 
 ## Paaransicht
-Anmeldung nur mit Tisch-Nr. und Paar (A/B/C), keine Namen. Schritte: Auftrag + Verdacht → Prüfschritt 1 Messwertblock → 2 Stellglieddiagnose → 3 Elektrische Prüfung → Erforderliche Arbeiten → WIS-Eintrag → Missionen. Nach jedem Schritt: „Haben wir ins Protokoll eingetragen“ abhaken. Hilfe in drei Stufen (wird im Master gezählt). Der Stand bleibt beim Neuladen erhalten.
+Anmeldung über eine freie **Hebebühne 1–16** (keine Namen). Bereits gewählte Bühnen sind grau und gesperrt, so gibt es keine doppelten Kennungen. Im Master erscheinen die Paare als „Bühne n“. Schritte: Auftrag + Verdacht → Prüfschritt 1 Messwertblock → 2 Stellglieddiagnose → 3 Elektrische Prüfung → Erforderliche Arbeiten → WIS-Eintrag → Missionen. Nach jedem Schritt: „Haben wir ins Protokoll eingetragen“ abhaken. Hilfe in drei Stufen (wird im Master gezählt). Der Stand bleibt beim Neuladen erhalten.
 
 ## Probelauf zu Hause
 `master.html?verbindung=lokal` öffnen, über „QR-Codes“ den Paar-Link im zweiten Tab desselben Browsers öffnen. „Testdaten“ legt fünf Beispielpaare an.
@@ -37,4 +37,4 @@ Alle Werte, Fragen, Tipps, Missionen, Fehlerkette und Erwartungshorizont stehen 
 Schul-WLAN vorher testen (ntfy.sh, github.io), notfalls Hotspot. Bei Ausfall: Diagnoseprotokoll mit ausgedruckten Messwerten (Messwertblock, Stellglied, Messprotokoll) bearbeiten, Sicherung an der Tafel.
 
 ## Datenschutz
-Übertragen werden nur Sitzungscode, Tisch/Paar und Texte der Paare, keine Namen. Nachrichten liegen ca. 12 h bei ntfy.sh.
+Übertragen werden nur Sitzungscode, Bühnennummer und Texte der Paare, keine Namen. Nachrichten liegen ca. 12 h bei ntfy.sh.

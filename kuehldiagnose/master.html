@@ -134,11 +134,11 @@
   function alertLeiste(t) { document.getElementById("verb").textContent = t; }
   document.getElementById("bTest").onclick = async () => {
     const tests = [
-      ["1A", "Wir vermuten den Thermostat, weil der Kühler erst spät warm wird.", "Heizung im Thermostat bekommt zu wenig Strom, Stecker korrodiert (5,9 V Spannungsfall). Thermostat öffnet erst bei 106 °C.", true],
-      ["1B", "Die Wasserpumpe fördert bei hoher Drehzahl zu wenig.", "Thermostat defekt, öffnet zu spät.", false],
-      ["2A", "Kühler verstopft.", "Stecker am Kennfeldthermostat korrodiert durch Motorwäsche, Heizwendel bekommt nur 7,9 V.", true],
-      ["2B", "Lüfter geht auf der Autobahn nicht.", "", false],
-      ["3A", "Temperatursensor zeigt falsch an.", "Übergangswiderstand am Stecker, Thermostat öffnet bei Volllast zu spät.", true]
+      ["1", "Wir vermuten den Thermostat, weil der Kühler erst spät warm wird.", "Heizung im Thermostat bekommt zu wenig Strom, Stecker korrodiert (5,9 V Spannungsfall). Thermostat öffnet erst bei 106 °C.", true],
+      ["2", "Die Wasserpumpe fördert bei hoher Drehzahl zu wenig.", "Thermostat defekt, öffnet zu spät.", false],
+      ["3", "Kühler verstopft.", "Stecker am Kennfeldthermostat korrodiert durch Motorwäsche, Heizwendel bekommt nur 7,9 V.", true],
+      ["4", "Lüfter geht auf der Autobahn nicht.", "", false],
+      ["5", "Temperatursensor zeigt falsch an.", "Übergangswiderstand am Stecker, Thermostat öffnet bei Volllast zu spät.", true]
     ];
     for (const [p, v, u, fertig] of tests) {
       await verb.senden({ typ: "anmeldung", paar: p, test: true, zeit: Date.now() });
@@ -183,7 +183,7 @@
     const L = liste().filter(p => p.verdacht);
     h.innerHTML = `<h1>Unser Verdacht (vorher) <span style="font-size:18px;color:#777">${L.length} Paare</span></h1>
       <div class="lk" style="margin-bottom:10px"><button class="knopf haupt" id="vAuf">${Z.verdachtAuf ? "Verdachte verdecken" : "Verdachte am Beamer zeigen"}</button></div>
-      <div class="karten">${L.map(p => `<div class="kk"><div class="wer">Paar ${E(p.id)}</div>${(Z.verdachtAuf || lehrkraft) ? E(p.verdacht) : "<span class='verdeckt'>verdeckt</span>"}</div>`).join("") || "<p class='leer'>Noch kein Verdacht eingegangen.</p>"}</div>`;
+      <div class="karten">${L.map(p => `<div class="kk"><div class="wer">Bühne ${E(p.id)}</div>${(Z.verdachtAuf || lehrkraft) ? E(p.verdacht) : "<span class='verdeckt'>verdeckt</span>"}</div>`).join("") || "<p class='leer'>Noch kein Verdacht eingegangen.</p>"}</div>`;
     const b = document.getElementById("vAuf"); if (b) b.onclick = () => aendern(z => z.verdachtAuf = !z.verdachtAuf);
   }
 
@@ -196,7 +196,7 @@
     });
     h.innerHTML = `<h1>Fortschritt der Paare</h1>
       <div class="statistik">${stat.map(x => `<div class="stat"><div class="n">${E(x.s.kurz)}</div><div class="z">${x.fertig} / ${L.length}</div><div class="balken"><i style="width:${x.fertig / n * 100}%"></i></div><div class="n" style="margin-top:4px">${x.s.id === "verdacht" || x.s.id === "wis" ? "&nbsp;" : x.erst + " im 1. Versuch"}</div></div>`).join("")}</div>
-      <table class="fs"><tr><th>Paar</th>${kd.SCHRITTE.map(s => `<th>${E(s.kurz)}</th>`).join("")}<th>Tipps</th><th>Missionen</th></tr>
+      <table class="fs"><tr><th>Bühne</th>${kd.SCHRITTE.map(s => `<th>${E(s.kurz)}</th>`).join("")}<th>Tipps</th><th>Missionen</th></tr>
       ${L.map(p => `<tr><td class="p">${E(p.id)}${p.test ? " <span class='tp'>(Test)</span>" : ""}</td>${kd.SCHRITTE.map(s => { const f = p.fs[s.id]; if (!f) return "<td></td>"; const einfach = s.id === "verdacht" || s.id === "wis"; return `<td class="${einfach || f.erst ? "ok1" : "ok2"}">✓${!einfach && !f.erst ? "*" : ""}${f.tipps ? ` <span class="tp">💡${f.tipps}</span>` : ""}</td>`; }).join("")}<td>${p.tipps || ""}</td><td>${Object.keys(p.missionen).map(k => "🦸" + k).join(" ")}</td></tr>`).join("") || `<tr><td colspan="9" class="leer">Noch keine Paare angemeldet. QR-Code auflegen!</td></tr>`}
       </table>
       <p style="font-size:14px;color:#666">✓ grün = im ersten Versuch richtig · ✓* gelb = nach Rückmeldung richtig · 💡 = Anzahl Tipps</p>`;
@@ -226,7 +226,7 @@
   }
   function wisKarte(p, lkModus) {
     const istFrei = Z.wisFrei.includes(p.id);
-    return `<div class="kk ${istFrei ? "frei" : ""}"><div class="wer">Paar ${E(p.id)}${lkModus ? (istFrei ? " · am Beamer" : "") : ""}</div>
+    return `<div class="kk ${istFrei ? "frei" : ""}"><div class="wer">Bühne ${E(p.id)}${lkModus ? (istFrei ? " · am Beamer" : "") : ""}</div>
       <div class="ab">Beanstandung</div>${E(p.wis.beanstandung)}
       <div class="ab">Ursache</div>${E(p.wis.ursache)}
       <div class="ab">Abhilfe</div>${E(p.wis.abhilfe)}
@@ -257,12 +257,12 @@
         <div>
           <div class="leitfrage">1. War unser Verdacht richtig?</div>
           <div class="stat"><div class="n">Verdacht vorher in Richtung Thermostat / Stecker / Heizung</div><div class="z">${richtig} von ${v.length}</div><div class="balken"><i style="width:${v.length ? richtig / v.length * 100 : 0}%"></i></div></div>
-          <div class="karten" style="margin-top:10px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${v.map(p => `<div class="kk" style="font-size:15px"><div class="wer">Paar ${E(p.id)}</div>${E(p.verdacht)}</div>`).join("") || "<p class='leer'>–</p>"}</div>
+          <div class="karten" style="margin-top:10px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${v.map(p => `<div class="kk" style="font-size:15px"><div class="wer">Bühne ${E(p.id)}</div>${E(p.verdacht)}</div>`).join("") || "<p class='leer'>–</p>"}</div>
         </div>
         <div>
           <div class="leitfrage">2. Warum stand nichts im Fehlerspeicher?</div>
           <div class="lk" style="margin-bottom:8px"><button class="knopf" id="m1Auf">${Z.m1Auf ? "Antworten verdecken" : "Antworten aus Mission 1 zeigen"} (${m1.length})</button></div>
-          ${Z.m1Auf || lehrkraft ? m1.map(p => `<div class="kk" style="margin-bottom:8px;font-size:15px"><div class="wer">Paar ${E(p.id)}</div>${E(p.missionen[1])}</div>`).join("") || "<p class='leer'>Noch keine Antworten.</p>" : "<p class='leer'>Erst im Gespräch klären – dann aufdecken.</p>"}
+          ${Z.m1Auf || lehrkraft ? m1.map(p => `<div class="kk" style="margin-bottom:8px;font-size:15px"><div class="wer">Bühne ${E(p.id)}</div>${E(p.missionen[1])}</div>`).join("") || "<p class='leer'>Noch keine Antworten.</p>" : "<p class='leer'>Erst im Gespräch klären – dann aufdecken.</p>"}
           <div class="leitfrage" style="margin-top:18px">3. Wo war es knifflig?</div>
           ${stat.map(x => `<div style="margin:6px 0"><b>${namen[x.s]}</b>: ${x.e} von ${x.f} im 1. Versuch<div class="balken"><i style="width:${x.f ? x.e / x.f * 100 : 0}%"></i></div></div>`).join("")}
           <div class="leitfrage" style="margin-top:18px">4. Was bringt ein Diagnoseprotokoll – statt Teile auf Verdacht zu tauschen?</div>
