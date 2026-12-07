@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kühlsystem-Diagnose – Master</title>
+<style>
+  :root { --dunkel: #1E1E2E; --teal: #2A9D8F; --orange: #E8533A; --grau: #f2f3f5; --rand: #d5d7dc; --ok: #2e8b57; --lila: #6f42c1; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--dunkel); background: #fff; font-size: 18px; }
+  .leiste { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 14px; background: var(--dunkel); color: #fff; }
+  .leiste .t { font-weight: 700; margin-right: 8px; }
+  .leiste button, .leiste a { font: inherit; font-size: 14px; padding: 5px 10px; border-radius: 6px; border: 1px solid #556; background: #2b2b3d; color: #fff; cursor: pointer; text-decoration: none; }
+  .leiste button.an { background: var(--orange); border-color: var(--orange); }
+  .code { font-family: ui-monospace, Consolas, monospace; font-size: 20px; letter-spacing: 2px; background: #2b2b3d; padding: 2px 8px; border-radius: 6px; }
+  .verb { font-size: 13px; opacity: .85; }
+  .tabs { display: flex; gap: 6px; padding: 10px 14px; border-bottom: 2px solid var(--rand); flex-wrap: wrap; }
+  .tabs button { font: inherit; font-size: 17px; padding: 7px 14px; border-radius: 20px; border: 2px solid var(--rand); background: #fff; cursor: pointer; }
+  .tabs button.an { background: var(--teal); color: #fff; border-color: var(--teal); }
+  main { padding: 16px 20px; }
+  h1 { font-size: 28px; margin: 4px 0 12px; }
+  .wis { border-left: 8px solid var(--dunkel); background: #fff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  .wis table { width: 100%; border-collapse: collapse; }
+  .wis td, .wis th { padding: 8px 12px; border-bottom: 1px solid #e6e6e6; text-align: left; vertical-align: top; }
+  .wis th { background: var(--grau); font-size: 15px; }
+  .wis td.k { color: #555; width: 28%; }
+  .zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 900px) { .zwei { grid-template-columns: 1fr; } }
+  .karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .kk { border: 2px solid var(--rand); border-radius: 12px; padding: 12px 14px; background: #fff; position: relative; }
+  .kk .wer { font-size: 13px; color: #777; margin-bottom: 4px; }
+  .kk.frei { border-color: var(--orange); box-shadow: 0 0 0 3px rgba(232,83,58,.15); }
+  .kk .ab { font-weight: 700; font-size: 13px; color: #555; margin-top: 6px; }
+  .kk button { font: inherit; font-size: 13px; margin-top: 8px; border-radius: 6px; border: 1px solid var(--rand); background: #fff; padding: 4px 10px; cursor: pointer; }
+  .verdeckt { color: #aaa; font-style: italic; }
+  table.fs { border-collapse: collapse; width: 100%; font-size: 17px; }
+  table.fs th, table.fs td { border: 1px solid var(--rand); padding: 6px 8px; text-align: center; }
+  table.fs th { background: var(--grau); }
+  table.fs td.p { font-weight: 700; text-align: left; }
+  .ok1 { background: #dff3e7; color: #1d5e3a; font-weight: 700; }
+  .ok2 { background: #fff1d6; color: #8a5a00; font-weight: 700; }
+  .tp { font-size: 13px; color: #8a5a00; }
+  .statistik { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 14px 0; }
+  .stat { background: var(--grau); border-radius: 10px; padding: 10px 12px; }
+  .stat .z { font-size: 26px; font-weight: 700; }
+  .stat .n { font-size: 14px; color: #555; }
+  .balken { height: 10px; background: #dfe2e6; border-radius: 5px; overflow: hidden; margin-top: 6px; }
+  .balken i { display: block; height: 100%; background: var(--teal); }
+  .kette { display: flex; align-items: stretch; gap: 4px; flex-wrap: nowrap; margin: 20px 0; }
+  .glied { flex: 1 1 0; min-width: 0; min-height: 130px; hyphens: auto; border-radius: 12px; border: 3px solid var(--orange); background: #fff; display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px; font-weight: 700; font-size: 17px; cursor: pointer; }
+  .glied.zu { background: repeating-linear-gradient(45deg, #f4f4f6, #f4f4f6 10px, #ececf0 10px, #ececf0 20px); color: transparent; border-style: dashed; border-color: #c8c8d0; }
+  .pfeil { display: flex; align-items: center; font-size: 28px; color: var(--orange); }
+  .knopf { font: inherit; font-size: 16px; padding: 8px 14px; border-radius: 8px; border: 2px solid var(--rand); background: #fff; cursor: pointer; margin-right: 6px; }
+  .knopf.haupt { background: var(--teal); color: #fff; border-color: var(--teal); }
+  .lk { display: none; }
+  body.steuer .lk { display: block; }
+  body.steuer span.lk, body.steuer button.lk { display: inline-block; }
+  .zu-karte { border: 2px dashed #c8c8d0; background: repeating-linear-gradient(45deg, #f7f7f9, #f7f7f9 10px, #eeeef2 10px, #eeeef2 20px); cursor: pointer; min-height: 90px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; color: #666; font-size: 17px; }
+  .zu-karte:hover { border-color: var(--teal); }
+  .zu-karte .wer { margin: 0 0 4px; }
+  .vorschau { border-style: dashed; }
+  .marke { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 10px; background: #eee; color: #666; margin-left: 6px; }
+  .marke.auf { background: #fde3dd; color: var(--orange); }
+  .steuerleiste { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 14px; }
+  body.steuer .leiste { background: #5a2a1f; }
+  .ansicht { font-size: 13px; padding: 3px 9px; border-radius: 10px; background: var(--orange); font-weight: 700; }
+  .lkbox { border: 2px dashed var(--orange); border-radius: 10px; padding: 10px 12px; margin: 12px 0; background: #fff8f6; }
+  textarea { font: inherit; font-size: 16px; width: 100%; min-height: 70px; border: 2px solid var(--rand); border-radius: 8px; padding: 8px; }
+  .leitfrage { font-size: 24px; font-weight: 700; margin: 10px 0; }
+  .leer { color: #999; font-style: italic; }
+  .gross { font-size: 22px; }
+</style>
+</head>
+<body>
+<div class="leiste">
+  <span class="t">Kühlsystem-Diagnose</span>
+  <span>Code <span class="code" id="code"></span></span>
+  <span class="verb" id="verb">verbinde …</span>
+  <span style="flex:1"></span>
+  <a id="qrLink" target="_blank">QR-Codes</a>
+  <span class="ansicht" id="ansicht">Tafel</span>
+  <a id="steuerLink" target="_blank" title="Für Lehrkraft-iPad oder zweiten Bildschirm: sieht alles, steuert die Tafel">Steuerzentrale öffnen</a>
+  <button id="bTest">Testdaten</button>
+  <button id="bBild">Bild speichern</button>
+  <button id="bVoll">Vollbild</button>
+  <button id="bNeu">Neue Sitzung</button>
+</div>
+<div class="tabs" id="tabs"></div>
+<main id="haupt"></main>
+
+<script src="js/einstellungen.js?v=7"></script>
+<script src="js/verbindung.js?v=7"></script>
+<script src="js/gemeinsam.js?v=7"></script>
+<script src="js/fall.js?v=7"></script>
+<script src="lib/html-to-image.js?v=7"></script>
+<script>
+(function () {
+  "use strict";
+  const F = window.FALL, E = kd.esc;
+  let code = kd.param("s", "");
+  if (!code) { code = kd.neuerCode(); const u = new URL(location.href); u.searchParams.set("s", code); history.replaceState(null, "", u.href); }
+  document.getElementById("code").textContent = code;
+  const qu = new URL("qr.html", location.href); qu.searchParams.set("s", code);
+  const vb = kd.param("verbindung", ""); if (vb) qu.searchParams.set("verbindung", vb);
+  document.getElementById("qrLink").href = qu.href;
+
+  const ich = kd.instanzId();
+  const verb = kdVerbindung(code);
+  const TABS = [["auftrag", "Auftrag"], ["verdacht", "Verdacht"], ["fortschritt", "Fortschritt"], ["wis", "WIS-Einträge"], ["vorstellen", "Lösung vorstellen"], ["kette", "Fehlerkette"], ["reflexion", "Reflexion"]];
+  const P = {}; // Paare
+  const STD = { tab: "auftrag", vpAuf: false, verdachtFrei: [], wisFrei: [], kette: 0, klasse: { beanstandung: "", ursache: "", abhilfe: "" }, m1Frei: [], zeig: "", ver: 0 };
+  let Z = Object.assign({}, STD, kd.laden("kd-master-" + code, {}));
+  // Ansichten: Tafel (Beamer/Smartboard, Standard) und Steuerzentrale (?ansicht=steuer: sieht alles)
+  const lehrkraft = kd.param("ansicht", "") === "steuer";
+  document.body.classList.toggle("steuer", lehrkraft);
+  document.getElementById("ansicht").textContent = lehrkraft ? "Steuerzentrale – nicht am Beamer zeigen" : "Tafel";
+  const su = new URL(location.href); su.searchParams.set("ansicht", "steuer"); document.getElementById("steuerLink").href = su.href;
+  if (lehrkraft) document.getElementById("steuerLink").style.display = "none";
+  let bearbeiten = false;
+
+  function paar(id) { return P[id] || (P[id] = { id, verdacht: "", fs: {}, tipps: 0, wis: null, missionen: {}, zeit: 0, test: false }); }
+
+  // ---------- Nachrichten ----------
+  verb.status((s, t) => { document.getElementById("verb").textContent = s === "verbunden" ? "● verbunden" + (verb.art === "lokal" ? " (lokal)" : "") : (s === "fehler" ? "⚠ " + t : "○ " + (t || s)); });
+  let malenGeplant = false;
+  function bald() { if (malenGeplant) return; malenGeplant = true; setTimeout(function warte() { if (document.activeElement && document.activeElement.tagName === "TEXTAREA") { setTimeout(warte, 1500); return; } malenGeplant = false; malen(); }, 120); }
+  verb.abonnieren(n => {
+    if (!n || !n.typ) return;
+    if (n.typ === "zustand") { if (n.von !== ich && n.z && (n.z.ver || 0) > (Z.ver || 0)) { Z = Object.assign({}, STD, n.z); kd.speichern("kd-master-" + code, Z); bald(); } return; }
+    if (n.typ === "zustand?") { if (n.von !== ich && (Z.ver || 0) > 0) verb.senden({ typ: "zustand", von: ich, z: Z }).catch(() => {}); return; }
+    if (!n.paar) return;
+    const p = paar(n.paar); p.zeit = Math.max(p.zeit, n.zeit || 0); if (n.test) p.test = true;
+    if (n.typ === "verdacht") p.verdacht = n.text;
+    if (n.typ === "fortschritt") p.fs[n.schritt] = { erst: !!n.erstversuch, tipps: n.tipps || 0 };
+    if (n.typ === "tipp") p.tipps++;
+    if (n.typ === "wis") p.wis = { beanstandung: n.beanstandung, ursache: n.ursache, abhilfe: n.abhilfe };
+    if (n.typ === "mission") p.missionen[n.nr] = n.antwort;
+    bald();
+  });
+  function aendern(f) { f(Z); Z.ver = (Z.ver || 0) + 1; kd.speichern("kd-master-" + code, Z); malen(); verb.senden({ typ: "zustand", von: ich, z: Z }).catch(() => {}); }
+
+  setTimeout(() => verb.senden({ typ: "zustand?", von: ich }).catch(() => {}), 800);
+  function umschalten(liste, id) { const i = liste.indexOf(id); if (i >= 0) liste.splice(i, 1); else liste.push(id); }
+  // verdeckte Karte (Tafel) bzw. Vorschau mit Schalter (Steuerzentrale)
+  function zuKarte(wer, inhalt, frei, attr) {
+    if (frei) return `<div class="kk ${lehrkraft ? "frei" : ""}"><div class="wer">${wer}${lehrkraft ? '<span class="marke auf">an der Tafel</span>' : ""}</div>${inhalt}<div><button ${attr}>verdecken</button></div></div>`;
+    if (lehrkraft) return `<div class="kk vorschau"><div class="wer">${wer}<span class="marke">verdeckt</span></div>${inhalt}<div><button ${attr}>an der Tafel aufdecken</button></div></div>`;
+    return `<div class="kk zu-karte" ${attr}><div class="wer">${wer}</div>🔒 tippen zum Aufdecken</div>`;
+  }
+  function steuerKnoepfe(id) { return `<div class="steuerleiste"><button class="knopf haupt" id="${id}Alle">Alle aufdecken</button><button class="knopf" id="${id}Keine">Alle verdecken</button></div>`; }
+  document.getElementById("bVoll").onclick = () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); else document.exitFullscreen(); };
+  document.getElementById("bNeu").onclick = () => { if (confirmNeu()) { const u = new URL(location.href); u.searchParams.set("s", kd.neuerCode()); location.href = u.href; } };
+  function confirmNeu() { const b = document.getElementById("bNeu"); if (b.dataset.sicher) return true; b.dataset.sicher = "1"; b.textContent = "Wirklich neu? Nochmal tippen"; setTimeout(() => { delete b.dataset.sicher; b.textContent = "Neue Sitzung"; }, 3000); return false; }
+  document.getElementById("bBild").onclick = async () => {
+    try { const url = await htmlToImage.toPng(document.getElementById("haupt"), { pixelRatio: 2, backgroundColor: "#ffffff" }); const a = document.createElement("a"); a.href = url; a.download = "Kuehldiagnose_" + Z.tab + "_" + code + ".png"; a.click(); } catch (e) { alertLeiste("Bild konnte nicht erstellt werden."); }
+  };
+  function alertLeiste(t) { document.getElementById("verb").textContent = t; }
+  document.getElementById("bTest").onclick = async () => {
+    const tests = [
+      ["1", "Wir vermuten den Thermostat, weil der Kühler erst spät warm wird.", "Heizung im Thermostat bekommt zu wenig Strom, Stecker korrodiert (5,9 V Spannungsfall). Thermostat öffnet erst bei 106 °C.", true],
+      ["2", "Die Wasserpumpe fördert bei hoher Drehzahl zu wenig.", "Thermostat defekt, öffnet zu spät.", false],
+      ["3", "Kühler verstopft.", "Stecker am Kennfeldthermostat korrodiert durch Motorwäsche, Heizwendel bekommt nur 7,9 V.", true],
+      ["4", "Lüfter geht auf der Autobahn nicht.", "", false],
+      ["5", "Temperatursensor zeigt falsch an.", "Übergangswiderstand am Stecker, Thermostat öffnet bei Volllast zu spät.", true]
+    ];
+    for (const [p, v, u, fertig] of tests) {
+      await verb.senden({ typ: "anmeldung", paar: p, test: true, zeit: Date.now() });
+      await verb.senden({ typ: "verdacht", paar: p, text: v, test: true, zeit: Date.now() });
+      for (const s of ["verdacht", "p1", "p2"]) await verb.senden({ typ: "fortschritt", paar: p, schritt: s, erstversuch: Math.random() > .4, tipps: Math.floor(Math.random() * 2), test: true, zeit: Date.now() });
+      if (fertig) {
+        for (const s of ["p3", "arbeiten"]) await verb.senden({ typ: "fortschritt", paar: p, schritt: s, erstversuch: Math.random() > .5, tipps: 0, test: true, zeit: Date.now() });
+        await verb.senden({ typ: "wis", paar: p, beanstandung: "Meldung Motor heiß bei Autobahnfahrt, bestätigt.", ursache: u, abhilfe: "Stecker instand setzen, Stellglieddiagnose und Probefahrt.", test: true, zeit: Date.now() });
+        await verb.senden({ typ: "fortschritt", paar: p, schritt: "wis", erstversuch: true, tipps: 0, test: true, zeit: Date.now() });
+        await verb.senden({ typ: "mission", paar: p, nr: 1, antwort: "Weil noch Strom fließt – nur Unterbrechung und Kurzschluss werden erkannt", test: true, zeit: Date.now() });
+      }
+    }
+  };
+
+  // ---------- Malen ----------
+  function malen() {
+    document.getElementById("tabs").innerHTML = TABS.map(([id, t]) => `<button data-t="${id}" class="${Z.tab === id ? "an" : ""}">${t}</button>`).join("");
+    document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => aendern(z => z.tab = b.dataset.t));
+    const h = document.getElementById("haupt");
+    ({ auftrag: tAuftrag, verdacht: tVerdacht, fortschritt: tFortschritt, wis: tWis, vorstellen: tVorstellen, kette: tKette, reflexion: tReflexion })[Z.tab](h);
+  }
+  const liste = () => Object.values(P).sort((a, b) => a.id.localeCompare(b.id, "de", { numeric: true }));
+
+  function tAuftrag(h) {
+    const A = F.auftrag;
+    h.innerHTML = `<h1>Auftrag ${E(A.nr)} · ${E(A.werkstatt)}</h1>
+      <div class="zwei">
+        <div class="wis"><table>
+          <tr><th colspan="2">WIS – Auftragsübersicht</th></tr>
+          <tr><td class="k">Fahrzeug</td><td>${E(A.fahrzeug)} · EZ ${E(A.ez)} · ${E(A.km)}</td></tr>
+          <tr><td class="k">Annahme</td><td>${E(A.annahme)}</td></tr>
+          <tr><td class="k">Kundenbeanstandung</td><td class="gross">${E(A.beanstandung)}</td></tr>
+        </table></div>
+        <div class="wis"><table><tr><th>Datum</th><th>km</th><th>Fahrzeughistorie</th></tr>
+          ${F.historie.map(x => `<tr><td>${E(x[0])}</td><td>${E(x[1])}</td><td>${E(x[2])}</td></tr>`).join("")}</table></div>
+      </div>
+      <div style="margin-top:18px"><button class="knopf ${Z.vpAuf ? "" : "haupt"}" id="vpAuf">${Z.vpAuf ? "Befunde Vorprüfung verdecken" : "Befunde Vorprüfung zeigen (erst nach der Vorprüfung der Paare)"}</button></div>
+      ${Z.vpAuf || lehrkraft ? `<div class="wis ${Z.vpAuf ? "" : "vorschau"}" style="margin-top:12px${Z.vpAuf ? "" : ";opacity:.6"}"><table><tr><th>Vorprüfung</th><th>Befund</th></tr>
+        ${F.vorpruefung.map(x => `<tr><td>${x.icon} ${E(x.name)}</td><td>${E(x.befund)}</td></tr>`).join("")}</table></div>` : ""}`;
+    document.getElementById("vpAuf").onclick = () => aendern(z => z.vpAuf = !z.vpAuf);
+  }
+
+  function tVerdacht(h) {
+    const L = liste().filter(p => p.verdacht);
+    h.innerHTML = `<h1>Unser Verdacht (vorher) <span style="font-size:18px;color:#777">${L.length} Paare</span></h1>
+      ${steuerKnoepfe("v")}
+      <div class="karten">${L.map(p => zuKarte("Bühne " + E(p.id), E(p.verdacht), Z.verdachtFrei.includes(p.id), `data-v="${E(p.id)}"`)).join("") || "<p class='leer'>Noch kein Verdacht eingegangen.</p>"}</div>`;
+    h.querySelectorAll("[data-v]").forEach(b => b.onclick = () => aendern(z => umschalten(z.verdachtFrei, b.dataset.v)));
+    document.getElementById("vAlle").onclick = () => aendern(z => z.verdachtFrei = L.map(p => p.id));
+    document.getElementById("vKeine").onclick = () => aendern(z => z.verdachtFrei = []);
+  }
+
+  function tFortschritt(h) {
+    const L = liste();
+    const n = L.length || 1;
+    const stat = kd.SCHRITTE.map(s => {
+      const fertig = L.filter(p => p.fs[s.id]).length, erst = L.filter(p => p.fs[s.id] && p.fs[s.id].erst).length;
+      return { s, fertig, erst };
+    });
+    h.innerHTML = `<h1>Fortschritt der Paare</h1>
+      <div class="statistik">${stat.map(x => `<div class="stat"><div class="n">${E(x.s.kurz)}</div><div class="z">${x.fertig} / ${L.length}</div><div class="balken"><i style="width:${x.fertig / n * 100}%"></i></div><div class="n" style="margin-top:4px">${x.s.id === "verdacht" || x.s.id === "wis" ? "&nbsp;" : x.erst + " im 1. Versuch"}</div></div>`).join("")}</div>
+      <table class="fs"><tr><th>Bühne</th>${kd.SCHRITTE.map(s => `<th>${E(s.kurz)}</th>`).join("")}<th>Tipps</th><th>Missionen</th></tr>
+      ${L.map(p => `<tr><td class="p">${E(p.id)}${p.test ? " <span class='tp'>(Test)</span>" : ""}</td>${kd.SCHRITTE.map(s => { const f = p.fs[s.id]; if (!f) return "<td></td>"; const einfach = s.id === "verdacht" || s.id === "wis"; return `<td class="${einfach || f.erst ? "ok1" : "ok2"}">✓${!einfach && !f.erst ? "*" : ""}${f.tipps ? ` <span class="tp">💡${f.tipps}</span>` : ""}</td>`; }).join("")}<td>${p.tipps || ""}</td><td>${Object.keys(p.missionen).map(k => "🦸" + k).join(" ")}</td></tr>`).join("") || `<tr><td colspan="9" class="leer">Noch keine Paare angemeldet. QR-Code auflegen!</td></tr>`}
+      </table>
+      <p style="font-size:14px;color:#666">✓ grün = im ersten Versuch richtig · ✓* gelb = nach Rückmeldung richtig · 💡 = Anzahl Tipps</p>`;
+  }
+
+  function tWis(h) {
+    const L = liste().filter(p => p.wis);
+    const K = Z.klasse;
+    const ed = lehrkraft || bearbeiten;
+    h.innerHTML = `<h1>WIS-Einträge <span style="font-size:18px;color:#777">${L.length} eingegangen</span></h1>
+      <p style="font-size:15px;color:#666;margin:0 0 6px">Karte antippen = an der Tafel aufdecken. Gut geeignet: einen guten und einen unvollständigen Eintrag aufdecken und vergleichen.</p>
+      ${steuerKnoepfe("w")}
+      <div class="karten">${L.map(p => zuKarte("Bühne " + E(p.id), wisInhalt(p), Z.wisFrei.includes(p.id), `data-frei="${E(p.id)}"`)).join("") || "<p class='leer'>Noch keine Einträge.</p>"}</div>
+      <h2 style="margin-top:22px">Unser Klassenbefund</h2>
+      <div class="wis"><table>
+        ${[["beanstandung", "Beanstandung"], ["ursache", "Ursache"], ["abhilfe", "Abhilfe"]].map(([k, t]) => `<tr><td class="k">${t}</td><td>${ed ? `<textarea data-k="${k}">${E(K[k])}</textarea>` : (E(K[k]) || "<span class='leer'>…</span>")}</td></tr>`).join("")}
+      </table></div>
+      <div style="margin-top:10px">${ed ? `<button class="knopf haupt" id="kSpeichern">Klassenbefund übernehmen</button>` : `<button class="knopf" id="kBearb">✎ Klassenbefund schreiben</button>`}<button class="knopf" id="kMuster">Erwartungshorizont einblenden</button><button class="knopf" id="kLeer">leeren</button></div>`;
+    h.querySelectorAll("[data-frei]").forEach(b => b.onclick = () => aendern(z => umschalten(z.wisFrei, b.dataset.frei)));
+    document.getElementById("wAlle").onclick = () => aendern(z => z.wisFrei = L.map(p => p.id));
+    document.getElementById("wKeine").onclick = () => aendern(z => z.wisFrei = []);
+    const ks = document.getElementById("kSpeichern");
+    if (ks) ks.onclick = () => { bearbeiten = false; aendern(z => h.querySelectorAll("textarea[data-k]").forEach(t => z.klasse[t.dataset.k] = t.value.trim())); };
+    const kb = document.getElementById("kBearb"); if (kb) kb.onclick = () => { bearbeiten = true; malen(); };
+    document.getElementById("kMuster").onclick = () => { bearbeiten = false; aendern(z => { z.klasse = Object.assign({}, F.musterbefund); }); };
+    document.getElementById("kLeer").onclick = () => aendern(z => { z.klasse = { beanstandung: "", ursache: "", abhilfe: "" }; });
+  }
+  function wisInhalt(p) {
+    return `<div class="ab">Beanstandung</div>${E(p.wis.beanstandung)}<div class="ab">Ursache</div>${E(p.wis.ursache)}<div class="ab">Abhilfe</div>${E(p.wis.abhilfe)}`;
+  }
+
+  function tVorstellen(h) {
+    const L = liste().filter(p => p.verdacht || p.wis || Object.keys(p.missionen).length);
+    const z = Z.zeig ? P[Z.zeig] : null;
+    const knopf = p => {
+      const an = Z.zeig === p.id;
+      const info = [p.wis ? "WIS ✓" : "", Object.keys(p.missionen).length ? "🦸" + Object.keys(p.missionen).length : ""].filter(Boolean).join(" · ");
+      return `<button class="knopf ${an ? "haupt" : ""}" data-zeig="${E(p.id)}" style="min-width:120px;margin-bottom:8px">🔧 Bühne ${E(p.id)}${info ? `<br><span style="font-size:12px">${info}</span>` : ""}</button>`;
+    };
+    const blatt = (p, vorschau) => `<div class="wis ${vorschau ? "vorschau" : ""}" style="padding:4px 0;margin-bottom:14px"><table>
+        <tr><th colspan="2" style="font-size:20px">Lösung von Hebebühne ${E(p.id)}${vorschau ? '<span class="marke">Vorschau – an der Tafel verdeckt</span>' : (lehrkraft ? '<span class="marke auf">an der Tafel</span>' : "")}</th></tr>
+        <tr><td class="k">Verdacht vorher</td><td>${E(p.verdacht) || "<span class='leer'>–</span>"}</td></tr>
+        ${p.wis ? `<tr><td class="k">Beanstandung</td><td>${E(p.wis.beanstandung)}</td></tr><tr><td class="k">Ursache</td><td class="gross">${E(p.wis.ursache)}</td></tr><tr><td class="k">Abhilfe</td><td>${E(p.wis.abhilfe)}</td></tr>` : `<tr><td class="k">WIS-Eintrag</td><td class="leer">noch nicht gesendet</td></tr>`}
+        ${F.missionen.filter(m => p.missionen[m.nr]).map(m => `<tr><td class="k">Mission ${m.nr}: ${E(m.titel)}</td><td>${E(p.missionen[m.nr])}</td></tr>`).join("")}
+      </table></div>`;
+    let vorschau = "";
+    if (lehrkraft) vorschau = L.filter(p => p.id !== Z.zeig).map(p => `<details open class="kk vorschau" style="margin-bottom:8px"><summary style="cursor:pointer"><b>Bühne ${E(p.id)}</b> – Vorschau</summary>${blatt(p, true)}<button data-zeig="${E(p.id)}">an der Tafel zeigen</button></details>`).join("");
+    h.innerHTML = `<h1>Lösung vorstellen</h1>
+      <p style="font-size:16px;color:#555;margin:0 0 10px">Wer stellt vor? Hebebühne antippen – nur diese Lösung erscheint an der Tafel. Nochmal antippen = verdecken.</p>
+      <div>${L.map(knopf).join("") || "<p class='leer'>Noch keine Lösungen eingegangen.</p>"}</div>
+      ${Z.zeig ? `<button class="knopf" id="zeigWeg" style="margin:4px 0 12px">Tafel leeren</button>` : ""}
+      ${z ? blatt(z, false) : `<div class="kk zu-karte" style="min-height:160px">🔒 Noch keine Lösung ausgewählt</div>`}
+      ${lehrkraft && vorschau ? `<h2 style="margin-top:20px">Alle Lösungen (nur hier sichtbar)</h2>${vorschau}` : ""}`;
+    h.querySelectorAll("[data-zeig]").forEach(b => b.onclick = () => aendern(zz => zz.zeig = zz.zeig === b.dataset.zeig ? "" : b.dataset.zeig));
+    const w = document.getElementById("zeigWeg"); if (w) w.onclick = () => aendern(zz => zz.zeig = "");
+  }
+
+  function tKette(h) {
+    const K = F.fehlerkette, n = K.length, auf = Z.kette;
+    h.innerHTML = `<h1>Fehlerkette – Ursache führt zu Wirkung</h1>
+      <p style="font-size:17px;color:#555">Von rechts nach links aufdecken (Glied antippen oder Knopf): Bei jedem Glied fragen <b>„Warum?“</b> – am Ende vorwärts lesen.</p>
+      <div class="kette">${K.map((t, i) => { const sichtbar = i >= n - auf; return `${i ? '<div class="pfeil">→</div>' : ""}<div class="glied ${sichtbar ? "" : "zu"}" data-i="${i}" ${!sichtbar && lehrkraft ? 'style="color:#888"' : ""}>${sichtbar || lehrkraft ? E(t) : "?"}</div>`; }).join("")}</div>
+      <button class="knopf haupt" id="kWeiter">${auf < n ? "Warum? ← nächstes Glied" : "alle aufgedeckt"}</button>
+      <button class="knopf" id="kAlle">alle zeigen</button><button class="knopf" id="kNull">zurücksetzen</button>`;
+    h.querySelectorAll(".glied.zu").forEach(g => g.onclick = () => aendern(z => z.kette = n - (+g.dataset.i)));
+    h.querySelectorAll(".glied:not(.zu)").forEach(g => g.onclick = () => aendern(z => z.kette = n - (+g.dataset.i) - 1));
+    document.getElementById("kWeiter").onclick = () => aendern(z => z.kette = Math.min(n, z.kette + 1));
+    document.getElementById("kAlle").onclick = () => aendern(z => z.kette = n);
+    document.getElementById("kNull").onclick = () => aendern(z => z.kette = 0);
+  }
+
+  function tReflexion(h) {
+    const L = liste();
+    const v = L.filter(p => p.verdacht);
+    const richtig = v.filter(p => /thermostat|stecker|heiz/i.test(p.verdacht)).length;
+    const m1 = L.filter(p => p.missionen[1]);
+    const stat = ["p1", "p2", "p3", "arbeiten"].map(s => { const f = L.filter(p => p.fs[s]); return { s, f: f.length, e: f.filter(p => p.fs[s].erst).length }; });
+    const namen = { p1: "1 Messwertblock", p2: "2 Stellglied", p3: "3 Elektrik", arbeiten: "Arbeiten" };
+    h.innerHTML = `<h1>Reflexion</h1>
+      <div class="zwei">
+        <div>
+          <div class="leitfrage">1. War unser Verdacht richtig?</div>
+          <div class="stat"><div class="n">Verdacht vorher in Richtung Thermostat / Stecker / Heizung</div><div class="z">${richtig} von ${v.length}</div><div class="balken"><i style="width:${v.length ? richtig / v.length * 100 : 0}%"></i></div></div>
+          <div class="karten" style="margin-top:10px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${v.map(p => `<div class="kk" style="font-size:15px"><div class="wer">Bühne ${E(p.id)}</div>${E(p.verdacht)}</div>`).join("") || "<p class='leer'>–</p>"}</div>
+        </div>
+        <div>
+          <div class="leitfrage">2. Warum stand nichts im Fehlerspeicher?</div>
+          <p style="font-size:15px;color:#666;margin:0 0 6px">Antworten aus Mission 1 – erst im Gespräch klären, dann aufdecken.</p>
+          ${steuerKnoepfe("m")}
+          <div class="karten" style="grid-template-columns:1fr">${m1.map(p => zuKarte("Bühne " + E(p.id), E(p.missionen[1]), Z.m1Frei.includes(p.id), `data-m1="${E(p.id)}"`)).join("") || "<p class='leer'>Noch keine Antworten.</p>"}</div>
+          <div class="leitfrage" style="margin-top:18px">3. Wo war es knifflig?</div>
+          ${stat.map(x => `<div style="margin:6px 0"><b>${namen[x.s]}</b>: ${x.e} von ${x.f} im 1. Versuch<div class="balken"><i style="width:${x.f ? x.e / x.f * 100 : 0}%"></i></div></div>`).join("")}
+          <div class="leitfrage" style="margin-top:18px">4. Was bringt ein Diagnoseprotokoll – statt Teile auf Verdacht zu tauschen?</div>
+        </div>
+      </div>`;
+    h.querySelectorAll("[data-m1]").forEach(b => b.onclick = () => aendern(z => umschalten(z.m1Frei, b.dataset.m1)));
+    document.getElementById("mAlle").onclick = () => aendern(z => z.m1Frei = m1.map(p => p.id));
+    document.getElementById("mKeine").onclick = () => aendern(z => z.m1Frei = []);
+  }
+
+  malen();
+})();
+</script>
+</body>
+</html>
