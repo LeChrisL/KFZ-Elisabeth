@@ -40,7 +40,7 @@ Schul-WLAN vorher testen (ntfy.sh, github.io), notfalls Hotspot. Bei Ausfall: Di
 Übertragen werden nur Sitzungscode, Bühnennummer und Texte der Paare, keine Namen. Nachrichten liegen ca. 12 h bei ntfy.sh.
 
 ## Nach einem Update
-GitHub Pages und Safari speichern die Dateien bis zu ca. 10 min zwischen. Nach dem Hochladen deshalb kurz warten und neu laden (oder privaten Tab nutzen). Die Skripte werden mit `?v=…` geladen (aktuell v=7) – bei Änderungen an `js/` die Nummer in `paar.html`, `master.html` und `qr.html` hochzählen.
+GitHub Pages und Safari speichern die Dateien bis zu ca. 10 min zwischen. Nach dem Hochladen deshalb kurz warten und neu laden (oder privaten Tab nutzen). Die Skripte werden mit `?v=…` geladen (aktuell v=11) – bei Änderungen an `js/` die Nummer in `paar.html`, `master.html` und `qr.html` hochzählen.
 
 
 ## Ansichten des Masters (ab v6)
@@ -49,3 +49,12 @@ GitHub Pages und Safari speichern die Dateien bis zu ca. 10 min zwischen. Nach d
 - **Paare** (`paar.html`).
 - Tafel und Steuerzentrale bleiben synchron (Versionszähler, kein Uhrzeitvergleich mehr). Ein neu geöffnetes Gerät holt sich den aktuellen Stand automatisch.
 - **Lösung vorstellen** (ab v7): Ein Paar meldet sich → Hebebühne antippen → nur dessen Lösung (Verdacht, WIS-Eintrag, Missionen) erscheint an der Tafel. In der Steuerzentrale stehen darunter alle Lösungen als Vorschau zum Aussuchen.
+- **Wiedereinstieg** (ab v8): Gleiches Gerät und gleicher Browser → das Spiel öffnet automatisch die eigene Bühne. Tab im privaten Modus geschlossen oder Gerät gewechselt → auf die eigene (graue) Bühne tippen → „Ja, das ist unsere – weiterarbeiten“. Das Spiel liest die bereits gesendeten Meldungen (Verdacht, Fortschritt, WIS, Missionen) und springt zum nächsten offenen Schritt; im Master bleibt das Paar unter derselben Nummer.
+- **Simulation erklären** (ab v9, `stellglied_erklaert.html`, Knopf in der Master-Leiste): Stellglieddiagnose in 5 Schritten für den Beamer – Messstellen, Soll (intakter Thermostat), Ist, Motor weiter belastet, Folgerung. Je Schritt „▶ abspielen“ (Schema mit Strömung + Diagramm wachsen mit), Pfeiltasten/Leertaste bzw. Presenter. **Schritte 1–2 verraten nichts** (während der Arbeitsphase nutzbar), Schritte 3–5 lösen auf.
+
+## Daten bleiben erhalten (ab v11)
+- Der **Master speichert alle Paardaten dauerhaft auf seinem Gerät** (Browser-Speicher, pro Sitzungscode). Auch Tage später: Master mit demselben Code öffnen → alles ist wieder da (Verdacht, WIS, Missionen, Fortschritt).
+- **„Frühere Sitzungen …“** (Auswahlliste in der Leiste): alle Sitzungen dieses Geräts mit Datum und Paarzahl – antippen öffnet sie.
+- **„💾 Sitzung sichern“** lädt eine Datei (JSON) herunter – für Archiv, Evaluation oder Schulrechner, die beim Abmelden alles löschen. **„📂 laden“** liest sie wieder ein (auch auf einem anderen Rechner) und verteilt sie an Steuerzentrale und Paare.
+- Steuerzentrale und Paar-Geräte holen sich die Daten beim Öffnen vom Master (der Server ntfy.sh hält Nachrichten nur ca. 12 h). Belegte Bühnen und der Wiedereinstieg funktionieren deshalb auch noch in der nächsten Stunde – solange der Master offen ist.
+- Wichtig: Schulrechner mit Profil-Löschung beim Abmelden → am Stundenende immer „💾 Sitzung sichern“.

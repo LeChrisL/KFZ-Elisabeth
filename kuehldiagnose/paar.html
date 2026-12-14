@@ -130,10 +130,10 @@
 <div class="schritte" id="schritte"></div>
 <main id="haupt"></main>
 
-<script src="js/einstellungen.js?v=7"></script>
-<script src="js/verbindung.js?v=7"></script>
-<script src="js/gemeinsam.js?v=7"></script>
-<script src="js/fall.js?v=7"></script>
+<script src="js/einstellungen.js?v=11"></script>
+<script src="js/verbindung.js?v=11"></script>
+<script src="js/gemeinsam.js?v=11"></script>
+<script src="js/fall.js?v=11"></script>
 <script>
 (function () {
   "use strict";
@@ -159,6 +159,7 @@
   // ---------- Anmeldung ----------
   const BUEHNEN = 16;
   let belegt = new Set(), anmeldeVerb = null;
+  const verlauf = {}; // gesendete Meldungen je Bühne (für den Wiedereinstieg)
   function zeigeAnmeldung() {
     document.getElementById("schritte").innerHTML = "";
     if (!code) {
@@ -182,7 +183,15 @@
   function buehnenWahl() {
     if (!anmeldeVerb) {
       anmeldeVerb = kdVerbindung(code);
-      anmeldeVerb.abonnieren(n => { if (n && n.typ === "anmeldung" && n.paar && !n.test) { belegt.add(String(n.paar)); if (!S) zeichneBuehnen(); } });
+      setTimeout(() => anmeldeVerb.senden({ typ: "daten?" }).catch(() => {}), 600); // belegte Bühnen auch nach Tagen vom Master holen
+      anmeldeVerb.abonnieren(n => {
+        if (n && n.typ === "paardaten" && n.p && n.p.id) n.paar = n.p.id;
+        if (!n || !n.paar || n.test) return;
+        const id = String(n.paar);
+        if (n.typ === "paardaten") { if (n.p && !n.p.test) { verlauf[id] = (verlauf[id] || []).concat(ausPaardaten(n.p)); belegt.add(id); if (!S) zeichneBuehnen(); } return; }
+        (verlauf[id] = verlauf[id] || []).push(n);
+        if (n.typ === "anmeldung") { belegt.add(id); if (!S) zeichneBuehnen(); }
+      });
     }
     haupt.innerHTML = `
       <h1>Willkommen in der Werkstatt</h1>
@@ -190,21 +199,64 @@
         <p>Ihr arbeitet zu zweit an einem iPad und füllt dabei euer <b>Diagnoseprotokoll</b> auf Papier aus.</p>
         <p><b>Wählt eine freie Hebebühne.</b> Graue Bühnen sind schon belegt.</p>
         <div id="buehnen" class="buehnen"></div><div id="bWahl"></div>
-        <p class="zaehler" style="text-align:left">Keine Namen – eure Hebebühne ist eure Kennung für die ganze Stunde.</p>
+        <p class="zaehler" style="text-align:left">Keine Namen – eure Hebebühne ist eure Kennung für die ganze Stunde. <b>Schon angemeldet</b> (Tab geschlossen, anderes Gerät)? Tippt auf eure graue Bühne.</p>
       </div>`;
     zeichneBuehnen();
   }
   function zeichneBuehnen() {
     const d = document.getElementById("buehnen"); if (!d) return;
     d.innerHTML = Array.from({ length: BUEHNEN }, (_, i) => String(i + 1)).map(n =>
-      `<button class="btn ${belegt.has(n) ? "zweit" : ""}" data-b="${n}" ${belegt.has(n) ? "disabled" : ""}>🔧 Bühne ${n}${belegt.has(n) ? "<br><small>belegt</small>" : ""}</button>`).join("");
+      `<button class="btn ${belegt.has(n) ? "zweit" : ""}" data-b="${n}" ${belegt.has(n) ? 'style="opacity:.55"' : ""}>🔧 Bühne ${n}${belegt.has(n) ? "<br><small>belegt</small>" : ""}</button>`).join("");
     d.querySelectorAll("button[data-b]").forEach(b => b.onclick = () => {
       const n = b.dataset.b;
-      if (belegt.has(n)) return;
       const w = document.getElementById("bWahl");
+      if (belegt.has(n)) {
+        w.innerHTML = `<div class="karte" style="border:2px solid var(--orange)"><p style="margin-top:0"><b>Hebebühne ${n} ist belegt.</b> Ist das eure Bühne – habt ihr den Tab geschlossen oder das Gerät gewechselt?</p>
+          <p style="font-size:15px">Ihr macht dort weiter, wo ihr zuletzt etwas gesendet habt. Eure Antworten im Spiel sind leer – sie stehen ja in eurem Protokoll.</p>
+          <div class="reihe rechts" style="gap:10px"><button class="btn zweit" id="bNein">Nein, andere Bühne</button><button class="btn" id="bWieder">Ja, das ist unsere – weiterarbeiten</button></div></div>`;
+        document.getElementById("bNein").onclick = () => { w.innerHTML = ""; };
+        document.getElementById("bWieder").onclick = async () => {
+          const hat = (verlauf[n] || []).some(m => m.typ === "fortschritt" || m.typ === "verdacht");
+          if (!hat) { // ntfy-Verlauf schon gelöscht → Master fragen (der speichert dauerhaft)
+            document.getElementById("bWieder").textContent = "Frage den Master …";
+            anmeldeVerb.senden({ typ: "verlauf?", paar: n }).catch(() => {});
+            for (let k = 0; k < 20 && !(verlauf[n] || []).some(m => m.typ === "fortschritt" || m.typ === "verdacht"); k++) await new Promise(r => setTimeout(r, 250));
+          }
+          wiedereinstieg(n);
+        };
+        return;
+      }
       w.innerHTML = `<div class="reihe rechts" style="align-items:center;gap:10px"><span>Hebebühne <b>${n}</b> übernehmen? Das lässt sich später nicht mehr ändern.</span><button class="btn" id="bJa">Ja, los geht’s</button></div>`;
       document.getElementById("bJa").onclick = () => { if (belegt.has(n)) { zeichneBuehnen(); w.innerHTML = "<p class='status fehler'>Bühne " + n + " ist gerade belegt worden – bitte eine andere wählen.</p>"; return; } start(n); };
     });
+  }
+  function ausPaardaten(p) { // gespeicherte Paardaten des Masters → Meldungen
+    const L = [];
+    if (p.verdacht) L.push({ typ: "verdacht", text: p.verdacht });
+    Object.keys(p.fs || {}).forEach(k => L.push({ typ: "fortschritt", schritt: k }));
+    if (p.wis) L.push(Object.assign({ typ: "wis" }, p.wis));
+    Object.keys(p.missionen || {}).forEach(k => L.push({ typ: "mission", nr: +k }));
+    return L;
+  }
+  // Wiedereinstieg: Stand aus den bereits gesendeten Meldungen wiederherstellen
+  function wiedereinstieg(n) {
+    const M = verlauf[n] || [];
+    const S0 = { paar: n, ansicht: "auftrag", fertig: {}, versuche: {}, tipps: {}, protokoll: {}, gesehen: [], stellglied: 0, gemessen: [], fallOk: false, wis: { beanstandung: "", ursache: "", abhilfe: "" }, wisGesendet: false, verdacht: "", verdachtGesendet: false, missionen: {}, wiedereinstieg: true };
+    const SCHRITT = { verdacht: "auftrag", p1: "p1", p2: "p2", p3: "p3", arbeiten: "arbeiten", wis: "wis" };
+    M.forEach(m => {
+      if (m.typ === "verdacht") { S0.verdacht = m.text || ""; S0.verdachtGesendet = true; }
+      if (m.typ === "fortschritt" && SCHRITT[m.schritt]) S0.fertig[SCHRITT[m.schritt]] = true;
+      if (m.typ === "wis") { S0.wis = { beanstandung: m.beanstandung || "", ursache: m.ursache || "", abhilfe: m.abhilfe || "" }; S0.wisGesendet = true; }
+      if (m.typ === "mission") S0.missionen[m.nr] = { ok: true, gesendet: true };
+    });
+    if (S0.fertig.auftrag) { S0.vp = {}; F.vorpruefung.forEach(x => S0.vp[x.id] = { offen: true, wahl: x.ok, ok: true }); S0.wissen = true; }
+    if (S0.fertig.p2) S0.stellglied = 2;
+    if (S0.fertig.p3) { S0.gemessen = F.elektrik.map(x => x.id).concat(["sicht"]); S0.fallOk = true; }
+    const folge = ["auftrag", "p1", "p2", "p3", "arbeiten", "wis", "missionen"];
+    let i = 0; while (i < folge.length - 1 && S0.fertig[folge[i]]) i++;
+    S0.ansicht = folge[i];
+    kd.speichern("kd-paar-" + code, S0);
+    start(n);
   }
   function alertBox(t) { const d = document.createElement("div"); d.className = "status fehler"; d.textContent = t; haupt.appendChild(d); }
 

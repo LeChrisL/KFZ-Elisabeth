@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stellglieddiagnose Schritt für Schritt</title>
+<style>
+  :root { --dunkel: #1e1e2e; --rot: #e05a50; --blau: #3b8bd0; --teal: #2a9d8f; --grau: #8a909c; --gelb: #f2b84b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; background: #f4f5f7; color: var(--dunkel); }
+  .kopf { background: var(--dunkel); color: #fff; padding: 10px 22px; display: flex; align-items: center; gap: 18px; }
+  .kopf b { font-size: 20px; }
+  .punkte { display: flex; gap: 8px; margin-left: auto; }
+  .punkte span { width: 34px; height: 34px; border-radius: 50%; background: #3a3f52; display: grid; place-items: center; font-weight: 700; cursor: pointer; }
+  .punkte span.an { background: var(--teal); }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 10px 18px; }
+  .karte { background: #fff; border-radius: 14px; padding: 14px 18px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  h1 { font-size: 27px; margin: 0 0 6px; }
+  .text { grid-column: 1 / 3; display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: start; }
+  .text ul { margin: 0; padding-left: 22px; font-size: 19px; line-height: 1.38; }
+  .text li { margin-bottom: 4px; }
+  .merk { background: #fff8e6; border-left: 6px solid var(--gelb); padding: 10px 14px; font-size: 20px; margin-top: 8px; }
+  .steuer { display: flex; flex-direction: column; gap: 10px; min-width: 230px; }
+  .steuer button { font: inherit; font-size: 18px; font-weight: 700; border: 0; border-radius: 10px; padding: 9px 14px; cursor: pointer; background: #e6e8ee; color: var(--dunkel); }
+  .steuer button.haupt { background: var(--teal); color: #fff; }
+  .steuer button:disabled { opacity: .4; cursor: default; }
+  svg { width: 100%; height: auto; max-height: calc(100vh - 360px); display: block; }
+  .anz { display: flex; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+  .anz div { flex: 1; min-width: 150px; background: #243040; color: #e8edf2; border-radius: 10px; padding: 8px 12px; }
+  .anz small { display: block; color: #9fb0c2; font-size: 14px; }
+  .anz b { font-size: 28px; font-family: ui-monospace, Menlo, monospace; }
+  .legende { display: flex; gap: 18px; flex-wrap: wrap; font-size: 16px; margin-top: 6px; }
+  .legende span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  body.praes .text { display: none; }
+  body.praes .kopf { display: none; }
+  body.praes main { padding: 14px 18px; }
+  body.praes svg { max-height: none; }
+  body.praes .kopf b { font-size: 24px; }
+  @keyframes fluss { to { stroke-dashoffset: -40; } }
+  .fliesst { stroke-dasharray: 10 10; animation: fluss .8s linear infinite; }
+  .fliesst.langsam { animation-duration: 2.2s; }
+</style>
+</head>
+<body>
+<div class="kopf"><b>🌡️ Stellglieddiagnose Kennfeldthermostat – Schritt für Schritt</b><div class="punkte" id="punkte"></div></div>
+<main>
+  <div class="karte text">
+    <div><h1 id="titel"></h1><ul id="punkteText"></ul><div class="merk" id="merk" hidden></div></div>
+    <div class="steuer">
+      <button class="haupt" id="bPlay">▶ abspielen</button>
+      <button id="bWeiter">Weiter →</button>
+      <button id="bZurueck">← Zurück</button>
+    </div>
+  </div>
+  <div class="karte">
+    <svg id="schema" viewBox="0 0 560 330"></svg>
+    <div class="anz">
+      <div><small id="lHz">Heizung Thermostat</small><b id="aHz">0 %</b></div>
+      <div><small>T1 Motoraustritt</small><b id="aT1" style="color:#ff9c88">101 °C</b></div>
+      <div><small>T2 Kühlerausgang</small><b id="aT2" style="color:#8cc4f2">63 °C</b></div>
+    </div>
+  </div>
+  <div class="karte">
+    <svg id="dia" viewBox="0 0 560 330"></svg>
+    <div class="legende" id="leg"></div>
+  </div>
+</main>
+<script>
+(function () {
+  // ---------- Kurven (Zeit in s; 0–180 Stellglied 100 %, 180–360 Motor weiter belastet) ----------
+  const K = {
+    t1Soll: [[0, 101], [15, 101], [45, 99.5], [75, 97], [105, 95.5], [135, 95], [180, 95]],
+    t2Soll: [[0, 63], [15, 63], [45, 72], [75, 86], [105, 89], [180, 90]],
+    t1Ist: [[0, 101], [180, 101], [240, 103], [290, 106], [320, 105], [360, 104.5]],
+    t2Ist: [[0, 63], [180, 64], [290, 64.5], [315, 80], [340, 87], [360, 88]]
+  };
+  const wert = (k, t) => { const p = K[k]; if (t <= p[0][0]) return p[0][1]; for (let i = 1; i < p.length; i++) if (t <= p[i][0]) { const [a, b] = [p[i - 1], p[i]]; return a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]); } return p[p.length - 1][1]; };
+  const offenSoll = t => t >= 15, offenIst = t => t >= 290;
+
+  // ---------- Schritte ----------
+  const S = [
+    { titel: "1 · Wo wird gemessen?", t: [0, 0], modus: "ist", kurven: [], heiz: () => 0,
+      text: ["Motor ist betriebswarm, <b>Teillast</b>: Heizung aus, Thermostat <b>zu</b>.",
+        "<b style='color:#e05a50'>T1 Motoraustritt</b>: heißes Kühlmittel, das gerade aus dem Motor kommt.",
+        "<b style='color:#3b8bd0'>T2 Kühlerausgang</b>: Kühlmittel, das durch den Kühler gelaufen ist.",
+        "Thermostat zu → Kühlmittel läuft nur im <b>kleinen Kreislauf</b> (Motor – Pumpe). Im Kühler steht es und kühlt ab → T2 nur ca. 63 °C."] },
+    { titel: "2 · So muss es sein: intakter Thermostat", t: [0, 180], modus: "soll", kurven: ["t1Soll", "t2Soll"], heiz: () => 100,
+      text: ["Diagnosetester: Heizung <b>100 %</b> ansteuern.",
+        "Die Heizwendel erwärmt den Dehnstoff zusätzlich. Der Motor hat schon 101 °C – mehr als die neue Solltemperatur von ca. 95 °C → nach kurzer Aufheizzeit <b>öffnet der Thermostat</b>.",
+        "Heißes Kühlmittel strömt in den Kühler → <b>T2 steigt schnell</b> auf ca. 85–90 °C.",
+        "Der Kühler gibt Wärme ab → <b>T1 sinkt</b> und pendelt sich bei ca. 95 °C ein (der Thermostat regelt)."],
+      merk: "Woran sehe ich, ob der Thermostat öffnet? → <b>T2 Kühlerausgang wird warm.</b>" },
+    { titel: "3 · Unser Fahrzeug: Heizung angesteuert – aber …", t: [0, 180], modus: "ist", kurven: ["t1Soll", "t2Soll", "t1Ist", "t2Ist"], heiz: () => 100,
+      text: ["Das Steuergerät steuert 100 % an – an der Heizwendel kommen aber nur <b>7,9 V</b> an.",
+        "Zu wenig Heizleistung → der Dehnstoff wird nicht warm genug → Thermostat <b>bleibt zu</b>.",
+        "<b>T2 bleibt kalt</b> (63 → 64 °C), obwohl es auf ca. 90 °C steigen müsste.",
+        "<b>T1 bleibt bei 101 °C</b> statt auf 95 °C zu sinken."],
+      merk: "Vergleich gestrichelt (Soll) – durchgezogen (Ist): <b>Der Kühler wird nicht durchströmt.</b>" },
+    { titel: "4 · Motor weiter belastet (Prüfstand)", t: [180, 360], modus: "ist", kurven: ["t1Soll", "t2Soll", "t1Ist", "t2Ist"], heiz: () => 100,
+      text: ["Ohne Hilfe der Heizung wird der Motor heißer: <b>T1 steigt auf ca. 106 °C</b>.",
+        "Jetzt reicht die Wärme des Kühlmittels allein: der Dehnstoff dehnt sich → Thermostat <b>öffnet erst bei ca. 106 °C</b>.",
+        "Erst jetzt springt <b>T2 nach oben</b> – der Kühler wird durchströmt.",
+        "Der Thermostat ist also <b>nicht festgegangen</b> – er arbeitet wie ein Thermostat <b>ohne Heizung</b>."],
+      merk: "Öffnet erst bei ca. 106 °C statt ca. 95 °C → bei Volllast zu spät → <b>Motor heiß auf der Autobahn</b>." },
+    { titel: "5 · Was heißt das für die Diagnose?", t: [360, 360], modus: "ist", kurven: ["t1Soll", "t2Soll", "t1Ist", "t2Ist"], heiz: () => 100,
+      text: ["Thermostat mechanisch i. O. (öffnet bei ca. 106 °C).",
+        "Die <b>Heizung</b> wirkt nicht → Ursache liegt im <b>elektrischen Teil</b>: Heizwendel, Leitung, Stecker.",
+        "Nächster Schritt: <b>Prüfschritt 3 – elektrische Prüfung</b> (Widerstand, Spannung vor dem Stecker, an der Heizwendel)."],
+      merk: "Merksatz: <b>Bleibt der Kühlerausgang kalt, obwohl die Thermostatheizung angesteuert wird, öffnet der Thermostat nicht rechtzeitig – dann elektrisch weiterprüfen.</b>" }
+  ];
+
+  let schritt = 0, t = 0, laeuft = null;
+  const $ = id => document.getElementById(id);
+  $("punkte").innerHTML = S.map((s, i) => `<span data-i="${i}">${i + 1}</span>`).join("");
+  $("punkte").onclick = e => { const i = e.target.dataset.i; if (i !== undefined) geh(+i); };
+
+  // ---------- Schema ----------
+  function farbe(temp) { // 60 °C blau → 105 °C rot
+    const x = Math.max(0, Math.min(1, (temp - 60) / 45));
+    const a = [59, 139, 208], b = [224, 90, 80];
+    return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * x)).join(",")})`;
+  }
+  function schema(T1, T2, offen, heiz) {
+    const fluss = offen ? "fliesst" : "";
+    const klein = offen ? "fliesst langsam" : "fliesst";
+    return `
+      <rect x="20" y="110" width="140" height="120" rx="12" fill="#cfd8e2" stroke="#4a5562" stroke-width="3"/>
+      <text x="90" y="178" text-anchor="middle" font-size="22" font-weight="700">Motor</text>
+      <!-- Motor → Thermostat -->
+      <path d="M160,140 H250" stroke="${farbe(T1)}" stroke-width="14" fill="none"/>
+      <path d="M160,140 H250" stroke="#fff" stroke-width="3" fill="none" class="fliesst" opacity=".7"/>
+      <!-- Thermostat -->
+      <rect x="250" y="115" width="70" height="50" rx="8" fill="#f7e1b5" stroke="#8a5a00" stroke-width="3"/>
+      <path d="M260,140 l6,-9 l6,18 l6,-18 l6,18 l6,-18 l6,18 l6,-9" stroke="${heiz ? "#e05a50" : "#999"}" stroke-width="3" fill="none"/>
+      <text x="285" y="105" text-anchor="middle" font-size="15" font-weight="700" fill="${offen ? "#2a9d8f" : "#c0392b"}">${offen ? "OFFEN" : "ZU"}</text>
+      <!-- großer Kreislauf: Thermostat → Kühler → Pumpe -->
+      <path d="M320,140 H420 V60 H470" stroke="${offen ? farbe(T1) : "#c9ced6"}" stroke-width="14" fill="none"/>
+      ${offen ? `<path d="M320,140 H420 V60 H470" stroke="#fff" stroke-width="3" fill="none" class="${fluss}" opacity=".7"/>` : ""}
+      <rect x="470" y="40" width="60" height="230" rx="6" fill="#dfe6ee" stroke="#444" stroke-width="3"/>
+      ${[60, 85, 110, 135, 160, 185, 210, 235, 255].map(y => `<line x1="476" y1="${y}" x2="524" y2="${y}" stroke="#9aa7b5" stroke-width="2"/>`).join("")}
+      <text x="500" y="30" text-anchor="middle" font-size="17" font-weight="700">Kühler</text>
+      <path d="M500,270 V310 H90 V230" stroke="${farbe(T2)}" stroke-width="14" fill="none"/>
+      ${offen ? `<path d="M500,270 V310 H90 V230" stroke="#fff" stroke-width="3" fill="none" class="${fluss}" opacity=".7"/>` : ""}
+      <!-- kleiner Kreislauf -->
+      <path d="M285,165 V270 H120 V230" stroke="${farbe(T1 - 3)}" stroke-width="9" fill="none" opacity="${offen ? .45 : 1}"/>
+      <path d="M285,165 V270 H120 V230" stroke="#fff" stroke-width="2.5" fill="none" class="${klein}" opacity=".7"/>
+      <text x="200" y="262" text-anchor="middle" font-size="14" fill="#555">kleiner Kreislauf</text>
+      <circle cx="90" cy="310" r="18" fill="#e05a50" stroke="#333" stroke-width="2"/><polygon points="84,302 98,310 84,318" fill="#fff"/>
+      <text x="90" y="300" text-anchor="middle" font-size="0">Pumpe</text>
+      <!-- Messstellen -->
+      <g><circle cx="205" cy="140" r="15" fill="#fff" stroke="#e05a50" stroke-width="4"/><text x="205" y="146" text-anchor="middle" font-size="15" font-weight="700" fill="#e05a50">T1</text>
+        <text x="205" y="112" text-anchor="middle" font-size="18" font-weight="700" fill="#e05a50">${T1.toFixed(0)} °C</text></g>
+      <g><circle cx="440" cy="310" r="15" fill="#fff" stroke="#3b8bd0" stroke-width="4"/><text x="440" y="316" text-anchor="middle" font-size="15" font-weight="700" fill="#3b8bd0">T2</text>
+        <text x="390" y="300" text-anchor="middle" font-size="18" font-weight="700" fill="#3b8bd0">${T2.toFixed(0)} °C</text></g>`;
+  }
+
+  // ---------- Diagramm ----------
+  const STIL = { t1Soll: ["#e05a50", "7 6", "T1 Motoraustritt – Soll"], t2Soll: ["#3b8bd0", "7 6", "T2 Kühlerausgang – Soll"], t1Ist: ["#e05a50", "", "T1 Motoraustritt – Ist"], t2Ist: ["#3b8bd0", "", "T2 Kühlerausgang – Ist"] };
+  function diagramm(kurven, bis) {
+    const x0 = 50, x1 = 540, y0 = 20, y1 = 280, X = s => x0 + (x1 - x0) * s / 360, Y = v => y1 - (y1 - y0) * (v - 55) / 60;
+    let h = "";
+    for (let v = 60; v <= 110; v += 10) h += `<line x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e3e5ea"/><text x="${x0 - 6}" y="${Y(v) + 5}" font-size="14" text-anchor="end" fill="#666">${v}</text>`;
+    h += `<text x="${x0}" y="14" font-size="14" fill="#666">°C</text>`;
+    h += `<line x1="${X(180)}" x2="${X(180)}" y1="${y0}" y2="${y1}" stroke="#999" stroke-dasharray="4 4"/>`;
+    h += `<text x="${X(90)}" y="${y1 + 24}" font-size="15" text-anchor="middle" fill="#444">Heizung 100 % (3 min)</text><text x="${X(270)}" y="${y1 + 24}" font-size="15" text-anchor="middle" fill="#444">Motor weiter belastet</text>`;
+    [[106, "#c9a36b", "öffnet ohne Heizung ca. 106 °C"], [95, "#2a9d8f", "Solltemperatur mit Heizung ca. 95 °C"]].forEach(([v, c, txt]) => h += `<line x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}" stroke="${c}" stroke-width="2" stroke-dasharray="2 5"/><text x="${x1}" y="${Y(v) - 5}" font-size="13" text-anchor="end" fill="${c}">${txt}</text>`);
+    kurven.forEach(k => {
+      const [c, d] = STIL[k], soll = k.endsWith("Soll");
+      const ende = soll ? Math.min(bis, 180) : bis; if (ende <= 0 && !soll) return;
+      const pts = []; for (let s = 0; s <= (soll ? 180 : ende); s += 3) pts.push(X(s) + "," + Y(wert(k, s)));
+      if (soll && schrittObj().modus === "soll") { pts.length = 0; for (let s = 0; s <= Math.min(bis, 180); s += 3) pts.push(X(s) + "," + Y(wert(k, s))); }
+      if (pts.length > 1) h += `<polyline points="${pts.join(" ")}" fill="none" stroke="${c}" stroke-width="${soll ? 3 : 4.5}" ${d ? `stroke-dasharray="${d}"` : ""} opacity="${soll && schrittObj().modus === "ist" ? .6 : 1}"/>`;
+    });
+    if (bis > 0) h += `<line x1="${X(bis)}" x2="${X(bis)}" y1="${y0}" y2="${y1}" stroke="#2a9d8f" stroke-width="2"/>`;
+    $("dia").innerHTML = h;
+    $("leg").innerHTML = kurven.map(k => `<span><svg width="40" height="12"><line x1="0" y1="6" x2="40" y2="6" stroke="${STIL[k][0]}" stroke-width="4" ${STIL[k][1] ? `stroke-dasharray="${STIL[k][1]}"` : ""}/></svg>${STIL[k][2]}</span>`).join("");
+  }
+
+  const schrittObj = () => S[schritt];
+  function malen() {
+    const s = schrittObj();
+    const soll = s.modus === "soll";
+    const T1 = wert(soll ? "t1Soll" : "t1Ist", t), T2 = wert(soll ? "t2Soll" : "t2Ist", t);
+    const offen = soll ? offenSoll(t) : offenIst(t);
+    $("schema").innerHTML = schema(T1, T2, offen, s.heiz(t));
+    $("aHz").textContent = s.heiz(t) ? "100 %" : "0 %";
+    $("lHz").textContent = s.heiz(t) && !soll ? "Heizung angesteuert – nur 7,9 V an der Wendel" : "Heizung Thermostat (angesteuert)";
+    $("aT1").textContent = T1.toFixed(0) + " °C"; $("aT2").textContent = T2.toFixed(0) + " °C";
+    diagramm(s.kurven, s.kurven.length ? t : 0);
+  }
+  function geh(i) {
+    stopp(); schritt = Math.max(0, Math.min(S.length - 1, i));
+    const s = schrittObj(); t = s.t[0];
+    $("titel").textContent = s.titel;
+    $("punkteText").innerHTML = s.text.map(x => `<li>${x}</li>`).join("");
+    $("merk").hidden = true; $("merk").innerHTML = s.merk || "";
+    document.querySelectorAll("#punkte span").forEach((p, k) => p.classList.toggle("an", k === schritt));
+    $("bZurueck").disabled = schritt === 0; $("bWeiter").disabled = schritt === S.length - 1;
+    $("bPlay").disabled = s.t[0] === s.t[1]; $("bPlay").textContent = "▶ abspielen";
+    if (s.t[0] === s.t[1]) { t = s.t[1]; if (s.merk) $("merk").hidden = false; }
+    malen();
+  }
+  function stopp() { if (laeuft) cancelAnimationFrame(laeuft); laeuft = null; }
+  function abspielen() {
+    const s = schrittObj(); if (s.t[0] === s.t[1]) return;
+    if (laeuft) { stopp(); $("bPlay").textContent = "▶ weiter abspielen"; return; }
+    if (t >= s.t[1]) t = s.t[0];
+    $("bPlay").textContent = "⏸ Pause";
+    const dauer = 9000, start = performance.now(), tStart = t;
+    const schritt_ = now => {
+      t = Math.min(s.t[1], tStart + (s.t[1] - s.t[0]) * (now - start) / dauer);
+      malen();
+      if (t < s.t[1]) laeuft = requestAnimationFrame(schritt_);
+      else { laeuft = null; $("bPlay").textContent = "↺ nochmal"; if (s.merk) $("merk").hidden = false; }
+    };
+    laeuft = requestAnimationFrame(schritt_);
+  }
+  $("bPlay").onclick = abspielen;
+  $("bWeiter").onclick = () => geh(schritt + 1);
+  $("bZurueck").onclick = () => geh(schritt - 1);
+  document.addEventListener("keydown", e => {
+    if (e.key === "ArrowRight" || e.key === "PageDown") geh(schritt + 1);
+    if (e.key === "ArrowLeft" || e.key === "PageUp") geh(schritt - 1);
+    if (e.key === " ") { e.preventDefault(); abspielen(); }
+  });
+  // Präsentationsmodus (?praesentation=1): nur Schema + Diagramm, Steuerung von außen (Video-Aufnahme)
+  if (new URLSearchParams(location.search).get("praesentation")) {
+    document.body.classList.add("praes");
+    window.__setze = (i, tt) => { schritt = i; t = tt; const s = schrittObj(); document.querySelector(".kopf b").textContent = s.titel; malen(); };
+  }
+  geh(0);
+})();
+</script>
+</body>
+</html>

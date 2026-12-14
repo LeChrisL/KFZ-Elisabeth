@@ -10,7 +10,7 @@
   body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--dunkel); background: #fff; font-size: 18px; }
   .leiste { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 14px; background: var(--dunkel); color: #fff; }
   .leiste .t { font-weight: 700; margin-right: 8px; }
-  .leiste button, .leiste a { font: inherit; font-size: 14px; padding: 5px 10px; border-radius: 6px; border: 1px solid #556; background: #2b2b3d; color: #fff; cursor: pointer; text-decoration: none; }
+  .leiste button, .leiste a, .leiste select { font: inherit; font-size: 14px; padding: 5px 10px; border-radius: 6px; border: 1px solid #556; background: #2b2b3d; color: #fff; cursor: pointer; text-decoration: none; }
   .leiste button.an { background: var(--orange); border-color: var(--orange); }
   .code { font-family: ui-monospace, Consolas, monospace; font-size: 20px; letter-spacing: 2px; background: #2b2b3d; padding: 2px 8px; border-radius: 6px; }
   .verb { font-size: 13px; opacity: .85; }
@@ -79,20 +79,24 @@
   <span style="flex:1"></span>
   <a id="qrLink" target="_blank">QR-Codes</a>
   <span class="ansicht" id="ansicht">Tafel</span>
+  <a href="stellglied_erklaert.html" target="_blank" title="Stellglieddiagnose Schritt für Schritt am Beamer erklären">Simulation erklären</a>
   <a id="steuerLink" target="_blank" title="Für Lehrkraft-iPad oder zweiten Bildschirm: sieht alles, steuert die Tafel">Steuerzentrale öffnen</a>
   <button id="bTest">Testdaten</button>
   <button id="bBild">Bild speichern</button>
+  <button id="bSichern" title="Alle Daten dieser Sitzung als Datei speichern (Archiv, anderer Rechner)">💾 Sitzung sichern</button>
+  <button id="bLaden" title="Gesicherte Sitzung (Datei) laden">📂 laden</button><input type="file" id="fLaden" accept=".json,application/json" hidden>
+  <select id="sAlt" title="Frühere Sitzungen auf diesem Gerät"><option value="">Frühere Sitzungen …</option></select>
   <button id="bVoll">Vollbild</button>
   <button id="bNeu">Neue Sitzung</button>
 </div>
 <div class="tabs" id="tabs"></div>
 <main id="haupt"></main>
 
-<script src="js/einstellungen.js?v=7"></script>
-<script src="js/verbindung.js?v=7"></script>
-<script src="js/gemeinsam.js?v=7"></script>
-<script src="js/fall.js?v=7"></script>
-<script src="lib/html-to-image.js?v=7"></script>
+<script src="js/einstellungen.js?v=11"></script>
+<script src="js/verbindung.js?v=11"></script>
+<script src="js/gemeinsam.js?v=11"></script>
+<script src="js/fall.js?v=11"></script>
+<script src="lib/html-to-image.js?v=11"></script>
 <script>
 (function () {
   "use strict";
@@ -108,6 +112,15 @@
   const verb = kdVerbindung(code);
   const TABS = [["auftrag", "Auftrag"], ["verdacht", "Verdacht"], ["fortschritt", "Fortschritt"], ["wis", "WIS-Einträge"], ["vorstellen", "Lösung vorstellen"], ["kette", "Fehlerkette"], ["reflexion", "Reflexion"]];
   const P = {}; // Paare
+  // ---------- Dauerhaft speichern (dieses Gerät) ----------
+  const DKEY = "kd-master-daten-" + code;
+  Object.assign(P, kd.laden(DKEY, {}));
+  function datenSichern() {
+    kd.speichern(DKEY, P);
+    const idx = kd.laden("kd-master-index", {});
+    const echte = Object.values(P).filter(p => !p.test).length;
+    if (echte || idx[code]) { idx[code] = { datum: new Date().toISOString(), paare: echte }; kd.speichern("kd-master-index", idx); }
+  }
   const STD = { tab: "auftrag", vpAuf: false, verdachtFrei: [], wisFrei: [], kette: 0, klasse: { beanstandung: "", ursache: "", abhilfe: "" }, m1Frei: [], zeig: "", ver: 0 };
   let Z = Object.assign({}, STD, kd.laden("kd-master-" + code, {}));
   // Ansichten: Tafel (Beamer/Smartboard, Standard) und Steuerzentrale (?ansicht=steuer: sieht alles)
@@ -118,6 +131,13 @@
   if (lehrkraft) document.getElementById("steuerLink").style.display = "none";
   let bearbeiten = false;
 
+  function mischen(q, d) { // vorhandene Daten ergänzen, nichts überschreiben, was schon da ist
+    if (d.verdacht && !q.verdacht) q.verdacht = d.verdacht;
+    Object.assign(q.fs, d.fs || {}); q.tipps = Math.max(q.tipps, d.tipps || 0);
+    if (d.wis && !q.wis) q.wis = d.wis;
+    Object.keys(d.missionen || {}).forEach(k => { if (!q.missionen[k]) q.missionen[k] = d.missionen[k]; });
+    q.zeit = Math.max(q.zeit, d.zeit || 0); if (d.test) q.test = true;
+  }
   function paar(id) { return P[id] || (P[id] = { id, verdacht: "", fs: {}, tipps: 0, wis: null, missionen: {}, zeit: 0, test: false }); }
 
   // ---------- Nachrichten ----------
@@ -128,6 +148,9 @@
     if (!n || !n.typ) return;
     if (n.typ === "zustand") { if (n.von !== ich && n.z && (n.z.ver || 0) > (Z.ver || 0)) { Z = Object.assign({}, STD, n.z); kd.speichern("kd-master-" + code, Z); bald(); } return; }
     if (n.typ === "zustand?") { if (n.von !== ich && (Z.ver || 0) > 0) verb.senden({ typ: "zustand", von: ich, z: Z }).catch(() => {}); return; }
+    if (n.typ === "daten?") { if (n.von !== ich && !lehrkraft) Object.values(P).forEach((q, i) => setTimeout(() => verb.senden({ typ: "paardaten", von: ich, p: q }).catch(() => {}), i * 150)); return; }
+    if (n.typ === "paardaten") { if (n.von !== ich && n.p && n.p.id) { const q = paar(n.p.id); mischen(q, n.p); datenSichern(); bald(); } return; }
+    if (n.typ === "verlauf?") { if (!lehrkraft && n.paar && P[n.paar]) verb.senden({ typ: "paardaten", von: ich, p: P[n.paar], fuer: n.paar }).catch(() => {}); return; }
     if (!n.paar) return;
     const p = paar(n.paar); p.zeit = Math.max(p.zeit, n.zeit || 0); if (n.test) p.test = true;
     if (n.typ === "verdacht") p.verdacht = n.text;
@@ -135,11 +158,39 @@
     if (n.typ === "tipp") p.tipps++;
     if (n.typ === "wis") p.wis = { beanstandung: n.beanstandung, ursache: n.ursache, abhilfe: n.abhilfe };
     if (n.typ === "mission") p.missionen[n.nr] = n.antwort;
-    bald();
+    datenSichern(); bald();
   });
   function aendern(f) { f(Z); Z.ver = (Z.ver || 0) + 1; kd.speichern("kd-master-" + code, Z); malen(); verb.senden({ typ: "zustand", von: ich, z: Z }).catch(() => {}); }
 
   setTimeout(() => verb.senden({ typ: "zustand?", von: ich }).catch(() => {}), 800);
+  setTimeout(() => verb.senden({ typ: "daten?", von: ich }).catch(() => {}), 1200);
+  // Sichern / Laden / frühere Sitzungen
+  document.getElementById("bSichern").onclick = () => {
+    const daten = { werkzeug: "kuehldiagnose", version: 1, code, gesichert: new Date().toISOString(), zustand: Z, paare: P };
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(daten, null, 1)], { type: "application/json" }));
+    a.download = "Kuehldiagnose_Sitzung_" + code + "_" + new Date().toISOString().slice(0, 10) + ".json"; a.click();
+  };
+  document.getElementById("bLaden").onclick = () => document.getElementById("fLaden").click();
+  document.getElementById("fLaden").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const d = JSON.parse(await f.text());
+      if (!d.paare) throw new Error("keine Sitzungsdatei");
+      Object.values(d.paare).forEach(x => mischen(paar(x.id), x)); datenSichern();
+      if (d.zustand) aendern(z => Object.assign(z, d.zustand, { ver: z.ver }));
+      Object.values(P).forEach((q, i) => setTimeout(() => verb.senden({ typ: "paardaten", von: ich, p: q }).catch(() => {}), i * 150));
+      alertLeiste("✔ Sitzung geladen (" + Object.keys(d.paare).length + " Paare)"); malen();
+    } catch (err) { alertLeiste("⚠ Datei konnte nicht geladen werden"); }
+    e.target.value = "";
+  };
+  (function () {
+    const sel = document.getElementById("sAlt"), idx = kd.laden("kd-master-index", {});
+    Object.entries(idx).sort((a, b) => b[1].datum.localeCompare(a[1].datum)).forEach(([c, v]) => {
+      const o = document.createElement("option"); o.value = c;
+      o.textContent = (c === code ? "▶ " : "") + c + " · " + new Date(v.datum).toLocaleDateString("de-DE") + " · " + v.paare + " Paare"; sel.appendChild(o);
+    });
+    sel.onchange = () => { if (sel.value && sel.value !== code) { const u = new URL(location.href); u.searchParams.set("s", sel.value); location.href = u.href; } };
+  })();
   function umschalten(liste, id) { const i = liste.indexOf(id); if (i >= 0) liste.splice(i, 1); else liste.push(id); }
   // verdeckte Karte (Tafel) bzw. Vorschau mit Schalter (Steuerzentrale)
   function zuKarte(wer, inhalt, frei, attr) {
