@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Werkstatt-Diagnose T4 – Lernzirkel</title>
+<meta name="claude:search" content="Lernzirkel-App für die Kfz-Berufsschule zum Thema Aufladung. Jedes Team trägt sein iPad von Station zu Station: Anmeldung mit dem Schlüssel-QR-Code, Diagnose eines VW T4 2.5 TDI über die FIN (P0299), dann an jeder Station QR-Code scannen, links Stationsinhalt mit Kontrollfragen und Simulation, rechts der eigene Ast im Fehlerbaum. Die Lehrkraft sieht alle Teams live, die Unterschiede zwischen den Bäumen, vergleicht Prüfpläne und erstellt im Plenum den Klassen-Fehlerbaum als PDF. Dunkler Tester-Rahmen mit hellem Bildschirm.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+:root{color-scheme:light dark;--frame:light-dark(#22303b,#0f171d);--bg:light-dark(#e9eef1,#0b1115);--scr:light-dark(#ffffff,#16212a);--soft:light-dark(#f3f6f8,#1c2a35);--ink:light-dark(#15202a,#e7edf1);--mut:light-dark(#4d5b67,#9fb0bd);--line:light-dark(#cfd8de,#2b3a46);--air:light-dark(#1f6fb0,#5aa9e6);--exh:light-dark(#8a5a3c,#c98d63);--acc:#e8533a;--ok:light-dark(#1f7a4f,#4cc48a);--bad:light-dark(#b8321c,#ff7a62);--b1:light-dark(#b83a22,#ff8a70);--b2:light-dark(#1f7a6f,#4fc2b3);--b3:light-dark(#3d5a80,#8fb0de)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 Inter,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Arial,sans-serif;line-height:1.1;margin:0}
+button,input,select{font:inherit}
+button{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--scr);color:var(--ink);padding:8px 16px;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input[type=text],select{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--scr);color:var(--ink);padding:8px 12px;font-size:17px;width:100%}
+a{color:var(--air)}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.note{font-size:15px;color:var(--mut)}
+.mono{font-family:"JetBrains Mono",monospace}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media print{body{background:#fff;font-size:13px}.dev{box-shadow:none;background:none;padding:0;margin:0;max-width:none}.bar,.tabs,.noprint{display:none!important}.scr{padding:0;min-height:0}}
+</style>
+</head>
+<body>
+<style>
+.dev{max-width:1366px;margin:10px auto;background:var(--frame);border-radius:22px;padding:12px;box-shadow:0 10px 30px #0003}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;color:#e7edf1;padding:2px 8px 10px}
+.bar h1{font-size:20px}
+.bar small{color:#a9b8c4;font-size:13px}
+.badge{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;flex-wrap:wrap}
+.dot{width:18px;height:18px;border-radius:50%;display:inline-block;border:2px solid #0002;flex:none}
+.conn{font-size:12px;font-weight:600;padding:3px 8px;border-radius:20px;background:#ffffff1a}
+.scr{background:var(--scr);border-radius:12px;min-height:600px;padding:18px 20px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 16px}
+.tabs button{min-height:44px;font-size:16px}
+.tabs button[aria-current=page]{background:var(--ink);color:var(--scr);border-color:var(--ink)}
+.teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin-top:16px}
+.teams button{min-height:100px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-weight:600}
+.teams .dot{width:30px;height:30px}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px}
+@media(max-width:820px){.two{grid-template-columns:1fr}}
+</style>
+<div class="dev">
+<div class="bar">
+<div><h1>Werkstatt-Diagnose</h1><small>Unterrichtsmodell · keine echte Fahrzeugsoftware</small></div>
+<div class="badge" id="badge"></div>
+</div>
+<div class="scr">
+<nav class="tabs" id="tabs" aria-label="Ansichten"></nav>
+<main id="view"></main>
+<span id="probe" hidden></span>
+</div>
+</div>
+
+<style>
+.fin input{font:500 24px "JetBrains Mono",monospace;letter-spacing:.08em;text-transform:uppercase;padding:12px;border:2px solid var(--line)}
+.msg{min-height:24px;font-size:15px;margin:8px 0;color:var(--bad)}
+.kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 18px;margin:12px 0}
+.kv dt{color:var(--mut)}.kv dd{margin:0;font-weight:600}
+.dtc{border:2px solid var(--bad);border-radius:12px;padding:14px 16px;margin-top:14px}
+.dtc .code{font:500 28px "JetBrains Mono",monospace;color:var(--bad)}
+.ecu{display:grid;gap:8px;margin-top:14px}
+.ecu button{text-align:start;display:flex;justify-content:space-between}
+.box p{margin:0 0 8px}.box ol{margin:4px 0 0;padding-left:1.3em}.box li{margin-bottom:6px}.bh{font-size:20px;margin:0 0 8px}
+.hsfig{position:relative;border-radius:10px;overflow:hidden;background:#000;max-width:560px;margin:0 auto}
+.hsfig img{display:block;width:100%;height:auto}
+.hsp{position:absolute;transform:translate(-50%,-50%);width:38px;height:38px;min-height:0;padding:0;border-radius:50%;border:3px solid #fff;background:var(--hc);color:#fff;font-weight:700;font-size:17px;box-shadow:0 2px 6px rgba(0,0,0,.45);cursor:pointer}
+.hsp.sn{opacity:.8}
+.hsp.on{outline:4px solid #fff;outline-offset:2px;transform:translate(-50%,-50%) scale(1.15);opacity:1}
+.hsinfo{border-left:6px solid var(--hc);background:#fff;border-radius:8px;padding:10px 12px;margin-top:10px;min-height:64px}
+.hsinfo p{margin:4px 0 0;font-size:17px;line-height:1.45}
+.hint{background:var(--scr);border-radius:8px;padding:8px 10px;font-size:16px}
+#code{font:500 24px "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;padding:10px;border:2px solid var(--line)}
+.z1{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}.z1 select{width:100%;font:inherit;padding:8px;margin-top:6px}
+.agrid{display:grid;grid-template-columns:170px repeat(3,1fr);gap:8px;align-items:center;margin:10px 0}.agrid button{width:100%}.agrid button.off{opacity:.45}
+.bigbr{font-size:24px}.bigbr .leaf{padding:14px}
+.podium{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-items:end}.pod{background:var(--scr);border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:6px;font-size:22px;text-align:center}.pod .pl{font-size:44px;font-weight:700}.pod.p1{min-height:230px}.pod.p2{min-height:190px}.pod.p3{min-height:160px}
+.stopov{text-align:center;padding:80px 20px}.stopov h2{font-size:48px}.stopov p{font-size:24px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.chip2{display:inline-flex;align-items:center;gap:6px;background:var(--scr);border:1px solid var(--line);border-radius:99px;padding:6px 6px 6px 14px;font-size:18px}.chip2 button{border:0;background:transparent;font-size:20px;padding:0 8px;min-height:0}
+.cloud{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px 28px;min-height:300px;padding:24px;border:1px solid var(--line);border-radius:14px;background:var(--scr)}
+.cw{border:0;background:transparent;font-weight:700;line-height:1.05;padding:2px 4px;min-height:0}.cwh{font-size:14px;padding:2px 8px;min-height:0}
+.split{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px;align-items:start}
+.split.big{grid-template-columns:1fr}
+.split.big .side{display:none}
+@media(orientation:portrait),(max-width:900px){.split{grid-template-columns:1fr}}
+.side{position:sticky;top:10px;border:1px solid var(--line);border-top:6px solid var(--c);border-radius:12px;padding:12px 14px;background:var(--scr)}
+.side h3{color:var(--c);font-size:20px}
+.lock{border:2px dashed var(--line);border-radius:12px;padding:16px;text-align:center;color:var(--mut)}
+.st-h h2{font-size:28px}
+.lead{font-weight:600;margin:6px 0 12px}
+.box{background:var(--soft);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.box ol,.box ul{margin:6px 0 0;padding-left:22px}
+.q{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.q p{margin:0 0 10px;font-weight:600}
+.q .opts{display:grid;gap:8px}
+.q .opts button{text-align:start}
+.q .opts button.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--scr))}
+.q .opts button.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--scr))}
+.fb{font-size:15px;margin-top:8px}
+.kcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;display:grid;gap:8px}
+.kcard h4{margin:0;font-size:17px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{min-height:44px;padding:6px 12px;font-size:16px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--scr);border-color:var(--ink)}
+</style>
+
+<style>
+.sim{display:grid;gap:12px;margin-bottom:14px}
+.sim svg{width:100%;height:auto;display:block;background:var(--soft);border-radius:12px}
+.sim svg .hit{cursor:pointer}
+.sim svg .hit:focus-visible rect,.sim svg .hit:focus-visible circle{stroke:var(--acc);stroke-width:4}
+.flow{stroke-dasharray:10 12;animation:fl var(--sp,1.2s) linear infinite}
+@keyframes fl{to{stroke-dashoffset:-44}}
+.simctl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(max-width:700px){.simctl{grid-template-columns:1fr}}
+.tog{display:flex;gap:10px;align-items:center;min-height:48px;padding:4px 10px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:16px}
+.tog input{width:22px;height:22px;accent-color:var(--acc)}
+.meter{display:grid;gap:4px}
+.meter .track{height:16px;background:var(--line);border-radius:8px;position:relative;overflow:hidden}
+.meter .fill{height:100%;border-radius:8px;transition:width .4s}
+.meter .soll{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--ink)}
+.info{border-left:4px solid var(--air);padding:8px 12px;background:var(--soft);border-radius:0 10px 10px 0;font-size:16px}
+</style>
+
+<style>
+.stand{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--scr)}
+.lvl{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:12px}.lvl>div:first-child{flex:1;max-width:420px}
+.bar{height:14px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--ok)}
+.pts{font-size:18px;text-align:right}.pts span{font-size:44px;font-weight:800;line-height:1}
+.bp{font-weight:700;background:var(--c);color:#fff;border-radius:99px;padding:2px 10px;font-size:15px}
+.br.todo{opacity:.65;border-style:dashed}.leaf.ghost{text-align:center;color:var(--mut);border-style:dashed;font-weight:700}
+.tree{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:760px){.tree{grid-template-columns:1fr}}
+.tree .br{border:1px solid var(--line);border-top:5px solid var(--c);border-radius:10px;padding:10px 12px}
+.tree .br h3{color:var(--c);font-size:19px;margin-bottom:8px}
+.leaf{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:15px;display:grid;gap:2px}
+.leaf b{font-size:16px}
+.leaf.no{opacity:.75;border-style:dashed}
+.leaf input[type=text]{min-height:40px;font-size:15px}
+.nr{display:inline-flex;width:30px;height:30px;border-radius:50%;align-items:center;justify-content:center;background:var(--ink);color:var(--scr);font-weight:700;font-size:15px;flex:none}
+.nr.off{background:var(--line);color:var(--mut)}
+.root{display:flex;justify-content:center;margin-bottom:12px}
+.root span{background:var(--ink);color:var(--scr);border-radius:8px;padding:8px 18px;font-family:"Space Grotesk",Arial,sans-serif;font-weight:700}
+.plan{display:grid;gap:8px}
+.plan button{display:flex;gap:12px;align-items:center;text-align:start;justify-content:flex-start}
+.ov{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.ov .card{display:grid;gap:6px}
+.ticks{display:flex;gap:6px;flex-wrap:wrap}
+.ticks span{font-size:13px;padding:2px 8px;border-radius:20px;background:var(--soft);color:var(--mut)}
+.ticks span.y{background:var(--ok);color:#fff}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{font-size:14px;color:var(--mut);font-weight:600}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.split td:first-child{border-left:4px solid var(--acc)}
+.scroll{overflow-x:auto}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media(max-width:720px){.cmp{grid-template-columns:1fr}}
+.qrs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}
+.qrs .card{display:grid;gap:6px;justify-items:center;text-align:center;break-inside:avoid}
+.qrs .qr{width:150px;height:150px;background:#fff;padding:7px;border-radius:6px}
+.qrs .qr img,.qrs .qr canvas{width:136px!important;height:136px!important}
+</style>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+{
+/* ================= Inhalte ================= */
+const TEAMS=[["rot","Rot","#d64545"],["blau","Blau","#2f6fd6"],["gruen","Grün","#2f9a5a"],["gelb","Gelb","#e3b62b"],["orange","Orange","#ef7d2d"],["violett","Violett","#8a55c9"],["tuerkis","Türkis","#1fa3a8"],["grau","Grau","#7d8790"]];
+const BR={tl:["Turbolader VTG","var(--b1)"],luft:["Luftseite","var(--b2)"],anst:["Ansteuerung","var(--b3)"]};
+const ST={"turbo-a":["tl","Station 1a"],"turbo-b":["tl","Station 1b"],"luft-a":["luft","Station 2a"],"luft-b":["luft","Station 2b"],"anst-a":["anst","Station 3a"],"anst-b":["anst","Station 3b"],"zusatz-1":[null,"Zusatz Z1"],"zusatz-2":[null,"Zusatz Z2"]};
+const stName=k=>ST[k]?ST[k][1]+(ST[k][0]?" · "+BR[ST[k][0]][0]:""):"–";
+const AW={S:"schnell",M:"mittel",A:"aufwendig"};
+const CARDS={
+tl:[["tl1","Laufzeug oder Verdichterrad beschädigt","A","Lader ausbauen, Wellenspiel prüfen"],["tl2","Leitschaufeln verkokt oder schwergängig","M","Gängigkeit mit Handpumpe prüfen"],["tl3","Abgasanlage vor der Turbine undicht","M","Sichtprüfung auf Rußspuren, abhören"],["tlx","Kühlmittelthermostat klemmt offen","",""]],
+luft:[["lu1","Luftfilter zugesetzt","S","Sichtprüfung"],["lu2","Ladeluftschlauch undicht","S","Sichtprüfung, abdrücken"],["lu3","Ladeluftkühler undicht","S","Ladeluftstrecke abdrücken"],["lu4","Ladedrucksensor misst falsch","S","Motor aus: Anzeige ca. 1000 mbar?"],["lux","Innenraumfilter zugesetzt","",""]],
+anst:[["an1","Unterdruckleitung undicht","M","Unterdruck an der Dose messen"],["an2","Ladedruckregelventil N75 defekt","M","Stellglieddiagnose, Widerstand messen"],["an3","Unterdruckdose undicht","S","Mit Handpumpe auf Dichtheit prüfen"],["an4","Vakuumpumpe liefert zu wenig Unterdruck","M","Unterdruck an der Pumpe messen"],["anx","Glühkerze defekt","",""]]};
+const CARD={};for(const b in CARDS)for(const[id,t,a,p]of CARDS[b])CARD[id]={id,t,a,p,b,x:!a};
+const EXP_PLAN=["lu1","lu2","lu3","lu4","an3","an1","an4","an2","tl2","tl3","tl1"];
+const STINFO={
+tl:{m:"Echte Teile + Bilder",q:"Wie macht der Turbolader aus Abgas Ladedruck, und was, wenn er nicht richtig arbeitet?",
+txt:["Die Infos stecken in den <b>Bildern unten</b>: Tippt die Punkte an und sucht jedes Bauteil am echten Schnittmodell. Wechselt euch beim Vorlesen ab."],
+a:["Alle Punkte im Bild antippen, vorlesen und das Bauteil am Modell zeigen.","Bewegt die Leitschaufeln und beobachtet sie. Wann stehen sie flach (eng), wann steil (weit)?","Überlegt: Was wäre, wenn die Schaufeln verkokt sind oder das Verdichterrad streift?"],
+b:{"turbo-a":"An 1a: mit der Handpumpe Unterdruck aufbauen und wieder ablassen.","turbo-b":"An 1b: Der Hebel ist ausgehängt. Bewegt ihn vorsichtig von Hand."}},
+luft:{m:"Karten legen + App",q:"Wo kann auf dem Weg der Luft Ladedruck verloren gehen, und wie prüfen wir das?",
+txt:["Die Infos stehen auf den <b>Bauteilkarten</b>: vorne Foto und Aufgabe, hinten was bei einem Defekt passiert, und ein Buchstabe. Legt die Karten auf die Unterlage."],
+a:["Karten verteilen. Jede Person liest ihre Vorderseiten laut vor.","Gemeinsam legen, ab „Start: Frischluft“, in der Reihenfolge, in der die Luft strömt. Eine Karte gehört nicht dazu.","Erst jetzt alle Karten umdrehen. Die Buchstaben ergeben ein Wort: unten eingeben.","Simulation: Fehler einschalten, Ladedruck und Leistung beobachten."]},
+anst:{m:"Versuch",q:"Wer sagt den Leitschaufeln, wie sie stehen sollen, und was passiert, wenn das ausfällt?",
+txt:["Alle Teile tragen <b>Schilder</b>. Sie sagen, was das Teil im Auto ersetzt oder tut. Lest sie zuerst reihum laut vor und verfolgt die Schläuche."],
+a:["Steuerbox aus. Pumpt bis ca. 0,6 bar Unterdruck. Wie stehen die Leitschaufeln?","Steuerbox an, Drehknopf langsam aufdrehen. Beobachtet Manometer, Dose und Leitschaufeln.","Steuerbox aus, Unterdruck ablassen. Wie stehen die Schaufeln jetzt (Notlauf)?","Gelben Schlauch einsetzen und pumpen. Was passiert, und was merkt der Motor?"]}};
+const CODE="KOLBEN";
+const PRUEF=[["P1","Sichtprüfung"],["P2","Ladeluftstrecke abdrücken"],["P3","Motor aus: Ladedruck am Tester ablesen (ca. 1000 mbar?)"],["P4","Unterdruck an der Unterdruckdose messen"],["P5","Stellglieddiagnose N75 mit dem Tester"],["P6","Unterdruckdose mit Handpumpe auf Dichtheit prüfen"],["P7","Unterdruck an der Vakuumpumpe messen"],["P8","Gängigkeit der Leitschaufeln mit Handpumpe prüfen"],["P9","Abgasanlage auf Rußspuren prüfen, abhören"],["P10","Lader ausbauen, Wellenspiel prüfen"]];
+const POK={lu1:["P1"],lu2:["P1","P2"],lu3:["P2","P1"],lu4:["P3"],an1:["P4"],an2:["P5"],an3:["P6"],an4:["P7"],tl1:["P10"],tl2:["P8"],tl3:["P9"]};
+const PTS={quiz:2,karte:2,aufwand:1,z1:1,z2:4,plan:3};
+/* Qualitätspunkte, kein Tempo. Kartenpunkte zählen erst nach "Station abschließen". */
+function score(s){if(!s)return{t:0,q:0,c:0,z:0,p:0};let q=0,c=0,z=0,p=0;
+for(const b in QUIZ)QUIZ[b].forEach((x,i)=>{if(s.qf&&s.qf[b+i]===x[2])q+=PTS.quiz});
+for(const b of s.done||[])for(const[id]of CARDS[b]){const x=s.cards[id],k=CARD[id];if(!x)continue;if((x.in===true)===!k.x)c+=PTS.karte;if(x.in===true&&!k.x&&x.a===k.a)c+=PTS.aufwand}
+if(s.z1done)for(const id in POK){const x=s.cards[id];if(x&&x.in===true&&POK[id].includes(x.pp))z+=PTS.z1}
+if(s.z2&&+s.z2.tl>0&&+s.z2.lu>0)z+=PTS.z2;
+const inn=Object.keys(s.cards||{}).filter(i=>s.cards[i].in===true);if(inn.length&&inn.every(i=>(s.plan||[]).includes(i)))p+=PTS.plan;
+return{t:q+c+z+p,q,c,z,p}}
+const QUIZ={
+tl:[["Woher bekommt die Turbine ihre Energie?",["Aus dem Abgas","Vom Keilriemen","Von einem Elektromotor"],0,"Das Abgas strömt durch die Turbine und dreht sie."],
+["Die Leitschaufeln werden eng gestellt. Was passiert?",["Abgas trifft schneller auf das Turbinenrad, der Ladedruck steigt","Der Ladedruck sinkt","Der Ladedruck bleibt gleich"],0,"Wie beim Daumen auf dem Gartenschlauch: enger Querschnitt, schnelleres Abgas."],
+["Was treibt den Verdichter an?",["Die Welle, auf der auch die Turbine sitzt","Die Kurbelwelle direkt","Der Ladeluftkühler"],0,"Turbine und Verdichter sitzen auf einer gemeinsamen Welle."]],
+luft:[["Der Ladeluftschlauch ist undicht. Was passiert unter Last mit dem Ladedruck?",["Er sinkt","Er steigt","Er bleibt gleich"],0,"Ladeluft entweicht, bevor sie im Motor ankommt."],
+["Motor aus, der Tester zeigt 700 mbar Ladedruck. Was ist wahrscheinlich defekt?",["Der Ladedrucksensor","Der Luftfilter","Der Ladeluftkühler"],0,"Bei stehendem Motor muss etwa der Umgebungsdruck (ca. 1000 mbar) angezeigt werden."],
+["Wozu dient der Ladeluftkühler?",["Kalte Luft ist dichter, so kommt mehr Sauerstoff in den Zylinder","Er schützt die Turbine vor Hitze","Er filtert die Luft"],0,"Mehr Sauerstoff, mehr Kraftstoff kann verbrennen."]],
+anst:[["In welcher Reihenfolge arbeitet die Regelstrecke?",["Vakuumpumpe → N75 → Unterdruckdose → Leitschaufeln","N75 → Vakuumpumpe → Leitschaufeln → Unterdruckdose","Unterdruckdose → N75 → Vakuumpumpe → Leitschaufeln"],0,"Die Pumpe liefert Unterdruck, das N75 dosiert ihn, die Dose bewegt die Schaufeln."],
+["Kein Unterdruck an der Dose. Wie stehen die Leitschaufeln?",["Weit offen (Notlauf), wenig Ladedruck","Eng, viel Ladedruck","Der Motor geht aus"],0,"Ohne Unterdruck geht der Lader in den Notlauf: größter Querschnitt."],
+["Wer gibt dem N75 den Befehl?",["Das Motorsteuergerät","Der Ladedrucksensor direkt","Die Vakuumpumpe"],0,"Das Steuergerät vergleicht Soll und Ist und steuert das N75 an."]]};
+const FIN="WV2ZZZ70Z2H045617";
+const INFO={filter:["Luftfilter","Reinigt die Ansaugluft. Ist er zugesetzt, saugt der Verdichter gegen einen Widerstand an: Es kommt weniger Luft in den Motor."],comp:["Verdichter","Verdichtet die Ansaugluft. Er sitzt auf einer Welle mit der Turbine und wird vom Abgas angetrieben."],hose:["Ladeluftschlauch","Führt die verdichtete Luft vom Verdichter zum Ladeluftkühler und weiter zur Ansaugbrücke. Ist er rissig oder abgerutscht, entweicht Ladeluft, oft mit Zischen unter Last."],llk:["Ladeluftkühler","Kühlt die verdichtete Luft. Kalte Luft ist dichter, so passt mehr Sauerstoff in den Zylinder. Ist er undicht, geht Ladedruck verloren."],sensor:["Ladedrucksensor","Misst den Druck in der Ansaugbrücke. Das Steuergerät regelt danach. Misst er zu wenig, nimmt das Steuergerät Einspritzmenge zurück, obwohl genug Luft da ist."],brk:["Ansaugbrücke","Verteilt die Ladeluft auf die fünf Zylinder."],eng:["Motor","2,5-l-Fünfzylinder-Diesel. Mehr Luft im Zylinder heißt: mehr Kraftstoff kann verbrennen, mehr Leistung."],turb:["Turbine (VTG)","Wird vom Abgas angetrieben und treibt über die Welle den Verdichter."]};
+
+/* ================= Zustand ================= */
+const $=i=>document.getElementById(i);
+const esc=t=>String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const blank=()=>({verm:[],diag:false,cards:{},quiz:{},qf:{},code:{},tip:{},done:[],plan:[],at:"",z1done:false,z2:{tl:"",lu:""},hs:{},ts:0});
+const fix=s=>Object.assign(blank(),s||{});
+const team=k=>TEAMS.find(t=>t[0]===k);
+let ME=LS.get("bw5-me",{team:"",code:"demo"});
+const U={mode:"team",tab:"st",st:"",big:false,stepD:0,fin:"",finMsg:"",ans:{},sim:{load:"voll",f:{filter:false,hose:false,llk:false,sensor:false},info:"filter"},lt:"ov",lteam:"",cmpA:"",cmpB:"",code:"demo",kSel:""};
+let S=blank();let TS={};let CTL={end:0,stop:false,ts:0};let tick=null;let K={cards:{},plan:[],from:""};let conn="lokal";
+const code=()=>U.mode==="lehrer"?U.code:(ME.code||"demo");
+const sKey=()=>`bw5-s-${code()}-${ME.team}`,tsKey=()=>`bw5-teams-${code()}`,kKey=()=>`bw5-k-${code()}`,topic=()=>`kfz-bw5-${code()}`;
+
+/* ================= Übertragung ================= */
+let es=null,bc=null,sendT=null;
+function applyCtl(m){if(!m||m.type!=="ctl"||(m.ts||0)<(CTL.ts||0))return;CTL=m;LS.set("bw5-ctl-"+code(),CTL);render()}
+function apply(m){if(m&&m.type==="ctl"){applyCtl(m);return}if(!m||m.type!=="team"||!team(m.team))return;const c=TS[m.team];if(!c||(m.s.ts||0)>=(c.ts||0)){TS[m.team]=m.s;LS.set(tsKey(),TS);if(U.mode==="lehrer"&&U.lt!=="klasse")render()}}
+function connect(listen){
+try{bc?.close();bc=new BroadcastChannel(topic());bc.onmessage=e=>{if(listen)apply(e.data);else applyCtl(e.data)}}catch(e){}
+try{es?.close();let opened=false;es=new EventSource(`https://ntfy.sh/${topic()}/sse${listen?"?since=all":"?since=1s"}`);
+es.onopen=()=>{opened=true;conn="online";badge()};
+es.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.event!=="message")return;const m=JSON.parse(d.message);if(listen)apply(m);else applyCtl(m)}catch(x){}};
+es.onerror=()=>{if(!opened){conn="lokal";badge();es.close()}};}catch(e){conn="lokal"}
+}
+function sendCtl(c){CTL={...c,type:"ctl",ts:Date.now()};LS.set("bw5-ctl-"+code(),CTL);try{bc?.postMessage(CTL)}catch(e){}if(conn==="online")fetch(`https://ntfy.sh/${topic()}`,{method:"POST",body:JSON.stringify(CTL)}).catch(()=>{});render()}
+const left=()=>CTL.end?Math.max(0,Math.round((CTL.end-Date.now())/1000)):null;
+const stopped=()=>!!CTL.stop;
+const mmss=t=>Math.floor(t/60)+":"+String(t%60).padStart(2,"0");
+function save(){
+S.ts=Date.now();LS.set(sKey(),S);const m={type:"team",team:ME.team,s:S};
+try{bc?.postMessage(m)}catch(e){}
+const all=LS.get(tsKey(),{});all[ME.team]=S;LS.set(tsKey(),all);
+clearTimeout(sendT);sendT=setTimeout(()=>{if(conn==="online")fetch(`https://ntfy.sh/${topic()}`,{method:"POST",body:JSON.stringify(m)}).catch(()=>{})},600);
+}
+
+/* ================= Kopf und Reiter ================= */
+function badge(){
+let h="";
+if(U.mode==="lehrer")h=`Lehrkraft · Sitzung <span class="mono">${esc(U.code)}</span>`;
+else if(ME.team){const[,n,c]=team(ME.team);h=`<span class="dot" style="background:${c}"></span>Team ${n}${U.st&&S.diag?" · "+stName(U.st):""}${S.diag?` · <b>${score(S).t} Punkte</b>`:""}`}
+else h="Nicht angemeldet";
+if(CTL.end&&!CTL.stop){const l=left();h+=` · <span class="mono" style="font-weight:700;${l<180?"color:var(--bad)":""}">⏱ ${l>0?mmss(l):"Zeit um"}</span>`}
+$("badge").innerHTML=h+`<span class="conn">${conn==="online"?"verbunden":"nur dieses Gerät"}</span>`;
+}
+function tabs(){
+let T=[];
+if(U.mode==="lehrer")T=[["ov","Übersicht"],["verm","Vermutungen"],["aeste","Äste zeigen"],["diff","Unterschiede"],["klasse","Klassen-Fehlerbaum"],["rank","Ranking"],["setup","Einrichtung"]];
+else if(ME.team&&S.diag)T=[["st","Station"],["baum","Fehlerbaum · Zwischenstand"],["out","Abmelden"]];
+else if(ME.team)T=[["out","Abmelden"]];
+const cur=U.mode==="lehrer"?U.lt:U.tab;
+$("tabs").innerHTML=T.map(([k,l])=>`<button data-tab="${k}" ${cur===k?'aria-current="page"':""}>${l}</button>`).join("");
+}
+
+/* ================= Team: Anmelden, Diagnose ================= */
+function vPick(){
+return `<h2 style="font-size:32px">Anmelden: euer Schlüssel</h2>
+<p class="note">Scannt den QR-Code an eurem Schlüssel oder tippt eure Teamfarbe an. Das iPad bleibt danach bei eurem Team.</p>
+<div class="teams">${TEAMS.map(([k,n,c])=>`<button data-team="${k}"><span class="dot" style="background:${c}"></span>Team ${n}</button>`).join("")}</div>
+<p class="note" style="margin-top:20px">Sitzung: <span class="mono">${esc(ME.code||"demo")}</span> · <a href="#lehrer-${esc(ME.code||"demo")}">Lehrer-Ansicht</a></p>`;
+}
+function vDiag(){
+if(U.stepD===0)return `<h2 style="font-size:30px">Fahrzeug identifizieren</h2>
+<div class="two" style="margin-top:14px"><div class="fin">
+<p style="margin:0 0 6px;font-weight:600">Der Tester hat die FIN ausgelesen:</p>
+<p class="mono" style="font-size:26px;letter-spacing:.08em;margin:0 0 14px">${FIN.slice(0,13)}<b style="background:var(--hl,#ffe58a);padding:0 3px">${FIN.slice(13)}</b></p>
+<label for="fin" style="font-weight:600">Letzte 4 Stellen laut Fahrzeugschein</label>
+<input type="text" id="fin" maxlength="4" inputmode="numeric" autocomplete="off" spellcheck="false" value="${esc(U.fin)}" placeholder="____" style="width:7em">
+<p class="msg" role="status">${esc(U.finMsg)}</p>
+<button class="pri" id="finok">Fahrzeug ermitteln</button></div>
+<div class="card"><h3 style="font-size:19px">Richtiges Fahrzeug?</h3><p style="margin:6px 0">Bevor ihr diagnostiziert, prüft ihr, ob der Tester am richtigen Fahrzeug hängt. Die FIN steht im Fahrzeugschein im Feld <b>E</b>, die Kopie liegt in eurem Klemmbrett.</p></div></div>`;
+if(U.stepD===3)return `<h2 style="font-size:30px">Was könnte dahinterstecken?</h2>
+<p class="lead">Sprecht kurz im Team darüber. Dann tragt bis zu drei Vermutungen ein, je ein bis drei Wörter. Sie erscheinen vorne an der Tafel.</p>
+<div class="card fin" style="max-width:640px"><label for="vm" style="font-weight:600">Eure Vermutung</label>
+<div class="row" style="justify-content:flex-start"><input type="text" id="vm" maxlength="28" autocomplete="off" value="${esc(U.vm||"")}" style="max-width:360px" ${S.verm.length>=3?"disabled":""}><button class="pri" id="vmok" ${S.verm.length>=3?"disabled":""}>Eintragen</button></div>
+<p class="msg" role="status">${esc(U.vmMsg||"")}</p></div>
+<div class="chips">${S.verm.map((v,i)=>`<span class="chip2">${esc(v)}<button data-vdel="${i}" aria-label="${esc(v)} löschen">×</button></span>`).join("")}</div>
+<button class="pri" data-d="done" style="margin-top:16px" ${S.verm.length?"":"disabled"}>Fertig</button>`;
+if(U.stepD===1)return `<h2 style="font-size:30px">VW T4 2.5 TDI</h2>
+<dl class="kv"><dt>FIN</dt><dd class="mono">${FIN}</dd><dt>Motorkennbuchstabe</dt><dd class="mono">AXL</dd><dt>Motor</dt><dd>2,5-l-Fünfzylinder-Diesel, Direkteinspritzung</dd><dt>Aufladung</dt><dd>Abgasturbolader mit variabler Turbinengeometrie (VTG)</dd><dt>Ladedruckregelung</dt><dd>pneumatisch: Unterdruckdose, Ladedruckregelventil N75</dd></dl>
+<p class="note">Fahrzeugdaten für den Unterricht zusammengestellt, FIN erfunden.</p>
+<div class="ecu"><button data-d="2"><span><b>01</b> Motorelektronik</span><span>Fehlerspeicher lesen ›</span></button><button disabled><span><b>03</b> ABS</span><span class="note">kein Fehler</span></button></div>`;
+return `<h2 style="font-size:30px">01 Motorelektronik · Fehlerspeicher</h2>
+<div class="dtc"><div class="code">P0299</div><p style="margin:4px 0 10px;font-weight:600">Ladedruckregelung: Regelgrenze unterschritten · statisch</p>
+<dl class="kv" style="margin:0"><dt>Drehzahl</dt><dd class="mono">2380 /min</dd><dt>Ladedruck Soll</dt><dd class="mono">1950 mbar</dd><dt>Ladedruck Ist</dt><dd class="mono">1410 mbar</dd></dl></div>
+<p class="note">Beispielwerte, durch die Werte vom Dreh am T4 ersetzen.</p>
+<p><b>In den Werkstattauftrag:</b> FIN geprüft abhaken, Motorkennbuchstabe und Fehlercode eintragen.</p>
+<button class="pri" data-d="3">Weiter: Vermutungen</button>`;
+}
+function vHome(){
+const left=Object.keys(BR).filter(b=>!S.done.includes(b));
+return `<h2 style="font-size:30px">${left.length?"Scannt den QR-Code an eurer Station":"Alle drei Stationen geschafft"}</h2>
+<p>${left.length?"Der QR-Code liegt am Stationstisch. Er wird aufgedeckt, wenn der Lernzirkel beginnt. Bis dahin: iPad zur Seite legen.":"Legt jetzt im Reiter „Ganzer Fehlerbaum“ euren Prüfplan fest."}</p>
+${S.done.length?standHTML(S):miniTree()}
+<details class="noprint" style="margin-top:22px"><summary class="note">Ohne QR-Code: Station von Hand wählen</summary><div class="ecu" style="max-width:520px">${Object.keys(ST).map(k=>`<button data-st="${k}"><span>${stName(k)}</span><span>öffnen</span></button>`).join("")}</div></details>`;
+}
+function miniTree(){
+return `<div class="tree" style="margin-top:14px">${Object.entries(BR).map(([k,[n,c]])=>{const inn=CARDS[k].filter(x=>S.cards[x[0]]?.in===true).length;return `<div class="br" style="--c:${c}"><h3>${n}</h3><p style="margin:0">${S.done.includes(k)?"fertig ✓, "+inn+" Ursachen":"offen"}</p></div>`}).join("")}</div>`;
+}
+
+/* ================= Team: Station ================= */
+const HS={
+"turbo-a":[{t:"Schnitt",img:"img/1a-schnitt.jpg",p:[
+[26,39,"Verdichterrad","Sitzt auf derselben Welle wie das Turbinenrad. Es saugt Frischluft an und presst sie zusammen. Dabei wird die Luft heiß. Darum braucht es danach den Ladeluftkühler.","l"],
+[27,49,"Verdichtergehäuse (blau)","Blau ist die Luftseite. In der Spirale sammelt sich die verdichtete Luft und geht als Ladeluft zum Ladeluftkühler.","l"],
+[46,38,"Welle mit Lagerung","Verbindet Turbinenrad und Verdichterrad: Beide drehen gleich schnell. Die Welle läuft in Gleitlagern im Ölfilm.","m"],
+[45,27,"Ölzulauf","Motoröl schmiert und kühlt die Lagerung. Ölmangel oder verkoktes Öl zerstört den Lader in kurzer Zeit.","m"],
+[55,31,"Leitschaufeln und Verstellring","Wie beim Müller am Bach: Fließt wenig Wasser, verengt er den Bach, damit das Mühlrad schnell genug dreht. Genauso hier: Bei wenig Abgas stellen sich die Leitschaufeln flach. Der Durchgang wird eng, das Abgas strömt schneller auf das Turbinenrad, und der Ladedruck kommt schon bei niedriger Drehzahl.","t"],
+[62,38,"Turbinenrad","Das heiße Abgas strömt auf das Turbinenrad und dreht es an, bis weit über 100 000 Umdrehungen pro Minute. Dabei gibt das Abgas Wärme- und Bewegungsenergie ab.","t"],
+[66,58,"Turbinengehäuse (gelb)","Gelb ist die Abgasseite. Hier kommt das Abgas vom Abgaskrümmer an und wird rund um das Turbinenrad verteilt.","t"],
+[76,35,"Abgasaustritt","Nach der Turbine geht das Abgas weiter zum Auspuff.","t"]]},
+{t:"Außen",img:"img/1a-aussen.jpg",p:[
+[52,52,"Unterdruckdose","Unterdruck zieht die Membran und über das Gestänge den Verstellring: Die Leitschaufeln stellen sich flach, der Durchgang wird eng. Ohne Unterdruck drückt eine Feder sie steil, der Durchgang wird weit: Das ist die Notlaufstellung.","s"],
+[51,43,"Gestänge","Überträgt die Bewegung der Dose auf den Verstellring. Klemmt es oder ist es verbogen, stimmt die Stellung der Leitschaufeln nicht.","s"],
+[72,57,"Unterdruckanschluss","Im Auto liefert die Vakuumpumpe den Unterdruck, und das Ventil N75 dosiert ihn nach den Befehlen des Motorsteuergeräts. Hier ersetzt die Handpumpe beides.","s"],
+[30,29,"Turbinengehäuse","Gusseisen, weil es auf der Abgasseite sehr heiß wird.","t"],
+[17,36,"Abgasaustritt","Hier geht das Abgas weiter zum Auspuff.","t"],
+[56,24,"Verdichtergehäuse","Aluminium. Auf der Luftseite bleibt es kühler.","l"],
+[64,41,"Ladeluft-Austritt","Hier verlässt die verdichtete, heiße Luft den Lader Richtung Ladeluftkühler.","l"]]}],
+"turbo-b":[{t:"Schnitt",img:"img/1b-schnitt2.jpg",p:[
+[14,21,"Abgaseintritt","Hier kommt das Abgas vom Abgaskrümmer an. Gelb ist die Abgasseite.","t"],
+[30,30,"Turbinengehäuse (gelb)","Die Spirale verteilt das Abgas rund um das Turbinenrad.","t"],
+[36,48,"Turbinenrad","Das Abgas dreht das Turbinenrad an, bis weit über 100 000 Umdrehungen pro Minute.","t"],
+[46,53,"Leitschaufeln","Flach gestellt: enger Durchgang, das Abgas strömt schneller, viel Ladedruck schon bei niedriger Drehzahl. Steil gestellt: weiter Durchgang, weniger Ladedruck. Ganz steil ist die Notlaufstellung.","t"],
+[52,38,"Verstellring","Alle Leitschaufeln stecken mit ihren Wellen in einem Trägerring. Der Verstellring dreht sie gleichzeitig und gleichmäßig.","t"],
+[58,43,"Welle mit Lagerung","Verbindet Turbinen- und Verdichterrad. Sie läuft im Ölfilm.","m"],
+[66,41,"Verdichterrad","Saugt Frischluft an und presst sie zusammen. Blau ist die Luftseite.","l"],
+[87,47,"Verdichtergehäuse (blau)","Hier strömt die Frischluft vom Luftfilter herein.","l"]]},
+{t:"Stellmotor",img:"img/1b-aussen.jpg",p:[
+[18,64,"Elektrischer Stellmotor","Ersetzt Unterdruckdose und N75. Das Motorsteuergerät schickt ein Signal (PWM oder CAN), der Stellmotor fährt die gewünschte Position an und meldet sie zurück. Vorteil: schneller und genauer, kein Unterdruck nötig.","s"],
+[7,64,"Stecker","Spannungsversorgung, Masse und Signal vom Motorsteuergerät.","s"],
+[44,58,"Hebel","Überträgt die Bewegung des Stellmotors auf den Verstellring der Leitschaufeln.","s"],
+[38,45,"Verdichtergehäuse","Luftseite aus Aluminium.","l"],
+[70,40,"Turbinengehäuse","Abgasseite aus Gusseisen.","t"]]}]};
+const HSC={t:"#C79A00",l:"#2F6FB0",m:"#5F666D",s:"#1E1E2E"};
+function hsHTML(){
+const V=HS[U.st];if(!V)return"";const vi=Math.min(U.hv||0,V.length-1),v=V[vi];
+const seen=(S.hs&&S.hs[U.st])||[],tot=V.reduce((a,x)=>a+x.p.length,0);
+const sel=U.hp&&U.hp.startsWith(vi+"|")?+U.hp.split("|")[1]:-1,P=sel>=0?v.p[sel]:null;
+return `<div class="box hsb"><div class="row" style="align-items:center"><h3 class="bh" style="margin:0">Am Modell entdecken</h3><span class="note" style="margin:0">${seen.length} von ${tot} Punkten angesehen${seen.length>=tot?" ✓":""}</span></div>
+<div class="row" style="justify-content:flex-start;gap:6px;margin:8px 0">${V.map((x,i)=>`<button data-hv="${i}" class="${i===vi?"pri":""}">${x.t}</button>`).join("")}</div>
+<div class="hsfig"><img src="${v.img}" alt="${v.t} ${ST[U.st][1]}">
+${v.p.map((p,i)=>{const id=vi+"|"+i,sn=seen.includes(id);return `<button class="hsp${sn?" sn":""}${i===sel?" on":""}" data-hp="${id}" style="left:${p[0]}%;top:${p[1]}%;--hc:${HSC[p[4]]}" aria-label="${esc(p[2])}">${i+1}</button>`}).join("")}</div>
+<div class="hsinfo" style="--hc:${P?HSC[P[4]]:"#9AA3AB"}">${P?`<b>${P[2]}</b><p>${P[3]}</p>`:`<p class="note" style="margin:0">Tippt die Punkte an. Gelb = Abgasseite, blau = Luftseite, dunkel = Verstellung.</p>`}</div></div>`;
+}
+function vStation(){
+const[b,n]=ST[U.st];
+if(!b)return U.st==="zusatz-1"?vZ1():vZ2();
+const I=STINFO[b],[bn,bc2]=BR[b],ok=S.quiz[b]?.ok,open=b!=="luft"||S.code?.luft,tip=S.tip[b];
+let L=`<div class="st-h row"><div><p class="note" style="margin:0">${n} · ${I.m}</p><h2 style="color:${bc2}">${bn}</h2></div><button data-big="1">${U.big?"Ast einblenden":"Station groß"}</button></div>
+<p class="lead">${I.q}</p>
+${tip?`<p class="note" style="margin:0 0 8px">Am iPad: <b>${esc(tip)}</b></p>`:`<div class="card fin" style="margin:0 0 12px"><label for="tip" style="font-weight:600">Wer bedient an dieser Station das iPad?</label><div class="row" style="justify-content:flex-start"><input type="text" id="tip" maxlength="20" autocomplete="off" value="${esc(U.tip||"")}" style="max-width:260px"><button class="pri" id="tipok">Los</button></div><p class="msg" role="status">${esc(U.tipMsg||"")}</p><p class="note" style="margin:4px 0 0">An jeder Station ist jemand anderes dran.</p></div>`}
+<div class="box" style="border-left:5px solid ${bc2}"><h3 class="bh">Am Tisch</h3>${I.txt.map(t=>`<p>${t}</p>`).join("")}</div>
+${b==="tl"?hsHTML():""}
+<div class="box"><h3 class="bh">${b==="anst"?"Versuch":"Aufträge"}</h3>${I.b&&I.b[U.st]?`<p class="hint">${I.b[U.st]}</p>`:""}<ol>${I.a.map(x=>`<li>${x}</li>`).join("")}</ol></div>
+${b==="luft"?codeHTML():""}
+${b==="luft"&&open?simHTML():""}
+<h3 style="font-size:21px;margin:14px 0 8px">Kontrollfragen ${ok?"✓":""}</h3>
+${!tip?`<p class="note">Erst eintragen, wer das iPad bedient.</p>`:open?quizHTML(b):`<p class="note">Erst das Wort aus den Karten eingeben.</p>`}`;
+return `<div class="split ${U.big?"big":""}"><div>${L}</div><aside class="side" style="--c:${bc2}">${sideHTML(b,ok)}</aside></div>`;
+}
+function codeHTML(){
+if(S.code?.luft)return `<p class="card" style="margin:12px 0"><b>${CODE} ✓</b> Eure Reihenfolge stimmt. Die Simulation ist frei.</p>`;
+return `<div class="card fin" style="margin:12px 0"><label for="code" style="font-weight:600">Euer Wort aus den Karten</label>
+<div class="row" style="justify-content:flex-start"><input type="text" id="code" maxlength="10" autocomplete="off" spellcheck="false" value="${esc(U.code2||"")}" style="width:9em"><button class="pri" id="codeok">Prüfen</button></div>
+<p class="msg" role="status">${esc(U.codeMsg||"")}</p></div>`;
+}
+function checkCode(){
+const v=($("code").value||"").trim().toUpperCase().replace(/\s/g,"");U.code2=v;
+if(v===CODE){S.code={...(S.code||{}),luft:true};U.codeMsg="";save()}
+else U.codeMsg=v.length===CODE.length?"Das ergibt kein Wort. Prüft eure Reihenfolge: Wo kommt die Luft zuerst an, wo zuletzt? Liegt eine Karte im Weg, die nicht dazugehört?":"Das Wort hat "+CODE.length+" Buchstaben. Liegt eine Karte zu viel oder zu wenig im Weg?";
+render();
+}
+function addVerm(){const v=($("vm").value||"").trim().replace(/\s+/g," ");U.vm=v;
+if(v.length<2){U.vmMsg="Bitte eine Vermutung eintragen.";render();return}
+if(v.split(" ").length>3){U.vmMsg="Höchstens drei Wörter.";render();return}
+if(S.verm.map(x=>x.toLowerCase()).includes(v.toLowerCase())){U.vmMsg="Das habt ihr schon.";render();return}
+if(S.verm.length>=3)return;S.verm.push(v);U.vm="";U.vmMsg="";save();render()}
+const VSYN={turbo:"Turbolader",turbolader:"Turbolader",lader:"Turbolader",abgasturbolader:"Turbolader","turbo defekt":"Turbolader","turbolader defekt":"Turbolader","turbo kaputt":"Turbolader","turbolader kaputt":"Turbolader",llk:"Ladeluftkühler",ladeluftkühler:"Ladeluftkühler",luftfilter:"Luftfilter",schlauch:"Schlauch undicht","schlauch undicht":"Schlauch undicht",ladeluftschlauch:"Ladeluftschlauch",sensor:"Sensor",ladedrucksensor:"Ladedrucksensor"};
+const vnorm=v=>{const k=v.toLowerCase().replace(/[.,!?;:"'„“]/g,"").trim();return VSYN[k]||k.charAt(0).toUpperCase()+k.slice(1)};
+function vVerm(){
+const C={};let n=0;for(const[k]of act()){const s=TS[k];if(!s.verm||!s.verm.length)continue;n++;for(const v of s.verm){const w=vnorm(v);C[w]=(C[w]||0)+1}}
+const H=LS.get("bw5-vh-"+code(),[]);
+const W=Object.entries(C).filter(([w])=>!H.includes(w)).sort((a,b)=>b[1]-a[1]);
+const mx=W.length?W[0][1]:1;const ord=[];W.forEach((x,i)=>{if(i%2)ord.push(x);else ord.unshift(x)});
+const pal=["#B83A22","#1F7A6F","#3D5A80","#1E1E2E","#8A5A00"];
+return `<div class="row noprint"><p class="note" style="margin:0">${n} von ${act().length} Teams haben Vermutungen eingetragen. Wort antippen blendet es aus (z. B. Unpassendes).</p></div>
+<h2 style="font-size:34px;margin:10px 0">Was könnte dahinterstecken?</h2>
+<div class="cloud">${ord.length?ord.map(([w,c],i)=>`<button class="cw" data-vh="${esc(w)}" style="font-size:${Math.round(26+70*(c-1)/Math.max(1,mx-1))}px;color:${pal[i%pal.length]}" title="${c}×">${esc(w)}</button>`).join(""):`<p class="note">Noch keine Vermutungen.</p>`}</div>
+${H.length?`<p class="note noprint" style="margin-top:14px">Ausgeblendet: ${H.map(w=>`<button class="cwh" data-vh="${esc(w)}">${esc(w)}</button>`).join(" ")}</p>`:""}`}
+function checkTip(){
+const b=ST[U.st][0],v=($("tip").value||"").trim();U.tip=v;
+if(v.length<2){U.tipMsg="Bitte einen Namen eintragen.";render();return}
+const used=Object.entries(S.tip).filter(([k])=>k!==b).map(([,x])=>x.toLowerCase());
+if(used.includes(v.toLowerCase())){U.tipMsg=v+" war schon an einer anderen Station dran. Wechselt!";render();return}
+S.tip[b]=v;U.tip="";U.tipMsg="";save();render();
+}
+function vZ1(){
+const inn=Object.keys(CARD).filter(id=>S.cards[id]?.in===true&&!CARD[id].x);
+const head=`<h2 style="font-size:30px">Zusatz Z1 · Wie prüft die Werkstatt?</h2><p class="lead">Am Tisch liegen die Prüfmittel mit Schildern. Nehmt sie reihum in die Hand und lest die Schilder vor. Ordnet dann jeder Ursache in eurem Baum die passende Prüfung zu. Im Videocall schlagt ihr dem Meister diese Prüfungen vor.</p>`;
+if(!inn.length)return head+`<p>Erst Ursachen in euren Fehlerbaum bringen.</p>`;
+return head+`<div class="z1">${inn.map(id=>`<div class="kcard"><h4>${CARD[id].t}</h4><select data-pp="${id}" ${S.z1done?"disabled":""}><option value="">Prüfung wählen …</option>${PRUEF.map(([k,t])=>`<option value="${k}" ${S.cards[id].pp===k?"selected":""}>${t}</option>`).join("")}</select></div>`).join("")}</div>
+${S.z1done?`<p class="card" style="margin-top:12px"><b>Abgegeben.</b> Eure Prüfungen stehen jetzt im Fehlerbaum.</p>`:`<button class="pri" id="z1ok" style="margin-top:12px" ${inn.every(id=>S.cards[id].pp)?"":"disabled"}>Prüfungen abgeben</button><p class="note">Abgeben geht nur einmal.</p>`}`;
+}
+function vZ2(){
+return `<h2 style="font-size:30px">Zusatz Z2 · Was kostet der Turbo-Tausch?</h2><p class="lead">Öffnet STAkis am Rechner bzw. iPad an diesem Tisch und ermittelt die Kosten (Teile und Arbeit) für den T4 2.5 TDI, Motor AXL.</p>
+<div class="two"><div class="card fin"><label for="z2tl" style="font-weight:600">Neuer VTG-Lader, gesamt in €</label><input type="number" id="z2tl" min="0" value="${esc(S.z2.tl)}"></div>
+<div class="card fin"><label for="z2lu" style="font-weight:600">Ladeluftschlauch oder N75, gesamt in €</label><input type="number" id="z2lu" min="0" value="${esc(S.z2.lu)}"></div></div>
+<p>Formuliert einen Satz für den Meister: Warum bestellen wir nicht sofort einen neuen Turbo?</p>`;
+}
+function quizHTML(b){
+return QUIZ[b].map(([q,opts,r,why],i)=>{const a=U.ans[b+i]??(S.quiz[b]?.ok?r:undefined);return `<div class="q"><p>${i+1}. ${q}</p><div class="opts">${opts.map((o,j)=>`<button data-q="${b}|${i}|${j}" class="${a===j?(j===r?"right":"wrong"):""}" ${a===r?"disabled":""}>${o}</button>`).join("")}</div>${a===undefined?"":`<p class="fb" style="color:${a===r?"var(--ok)":"var(--bad)"}">${a===r?"Richtig. "+why:"Noch nicht. Schaut am Exponat nach und versucht es erneut."}</p>`}</div>`}).join("");
+}
+function sideHTML(b,ok){
+let h=`<h3>Euer Ast: ${BR[b][0]}</h3>`;
+if(!ok)return h+`<div class="lock" style="margin-top:12px"><p style="margin:0 0 6px;font-weight:600">Gesperrt</p><p style="margin:0">Erst alle Kontrollfragen richtig beantworten, dann erscheinen hier die Karten.</p></div>`;
+const dn=S.done.includes(b);if(dn){const sc=CARDS[b].reduce((a,[id])=>{const x=S.cards[id],k=CARD[id];return a+((x?.in===true)===!k.x?PTS.karte:0)+(x?.in===true&&!k.x&&x.a===k.a?PTS.aufwand:0)},0),mx=CARDS[b].reduce((a,[id])=>a+PTS.karte+(CARD[id].x?0:PTS.aufwand),0);return h+`<p class="card" style="margin-top:10px"><b>Ast abgegeben: ${sc} von ${mx} Punkten.</b></p>`+treeBranch(S,b)+`<p class="card" style="margin-top:10px">Hakt die Station im Werkstattauftrag ab. Weiter an eine freie Station, die ihr noch nicht hattet. Ist keine frei: Zusatzstation.</p>`}
+h+=`<p class="note" style="margin:4px 0 10px">Gehört die Karte in den Fehlerbaum? Für jede Ursache den Aufwand der Prüfung wählen: schnell (sehen, tasten), mittel (Messgerät, Tester), aufwendig (ausbauen). Eine Karte passt nicht.</p>`;
+h+=CARDS[b].map(([id,t])=>{const c=S.cards[id]||{};return `<div class="kcard"><h4>${t}</h4><div class="seg" role="group" aria-label="${t}"><button data-in="${id}|1" aria-pressed="${c.in===true}">In den Baum</button><button data-in="${id}|0" aria-pressed="${c.in===false}">Passt nicht</button></div>
+${c.in===true?`<p class="note" style="margin:6px 0 2px">Aufwand der Prüfung</p><div class="seg">${Object.entries(AW).map(([k,l])=>`<button data-a="${id}|${k}" aria-pressed="${c.a===k}">${l}</button>`).join("")}</div>`:""}
+${c.in===false?`<label class="note" for="w-${id}">Passt nicht, weil</label><input type="text" id="w-${id}" data-w="${id}" value="${esc(c.w)}">`:""}</div>`}).join("");
+const ready=CARDS[b].every(([id])=>{const c=S.cards[id];return c&&(c.in===false||(c.in===true&&c.a))});
+const done=S.done.includes(b);
+h+=`<button class="pri" style="width:100%" data-finish="${b}" ${ready&&!done?"":"disabled"}>Ast abgeben</button><p class="note">Nach dem Abgeben ist der Ast fest, dann gibt es die Punkte.</p>`;
+if(!ready)h+=`<p class="note">Jede Karte entscheiden, bei jeder Ursache den Aufwand wählen.</p>`;
+
+return h;
+}
+
+/* ================= Team: ganzer Baum, Prüfplan ================= */
+function treeHTML(s,edit){
+return `<div class="root"><span>Ladedruck zu gering · P0299</span></div><div class="tree">${Object.entries(BR).map(([b,[n,c]])=>`<div class="br" style="--c:${c}"><h3>${n}</h3>${CARDS[b].map(([id,t])=>{const x=s.cards[id];
+if(edit)return leafEdit(s,id,t);
+if(!x||x.in===undefined)return "";const nr=s.plan.indexOf(id);
+return x.in?`<div class="leaf"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><b>${t}</b>${nr>=0?`<span class="nr">${nr+1}</span>`:""}</div><span>${x.pp?esc(PRUEF.find(q=>q[0]===x.pp)[1]):(x.p?esc(x.p):"Prüfung: kommt vom Meister")}</span><span class="note">Aufwand: ${AW[x.a]||"–"}</span></div>`:`<div class="leaf no"><b>${t}</b><span class="note">passt nicht${x.w?", weil "+esc(x.w):""}</span></div>`}).join("")}</div>`).join("")}</div>`;
+}
+function treeBranch(s,b,big){const[n,c]=BR[b];return `<div class="br ${big?"bigbr":""}" style="--c:${c}"><h3>${n}</h3>${CARDS[b].map(([id,t])=>{const x=s.cards[id];if(!x||x.in===undefined)return `<div class="leaf no"><b>${t}</b><span class="note">noch offen</span></div>`;
+return x.in?`<div class="leaf"><b>${t}</b><span class="note">Aufwand: ${AW[x.a]||"–"}${x.pp?" · "+esc(PRUEF.find(q=>q[0]===x.pp)[1]):""}</span></div>`:`<div class="leaf no"><b>${t}</b><span class="note">passt nicht${x.w?", weil "+esc(x.w):""}</span></div>`}).join("")}</div>`}
+function planHTML(s,attr){
+const ids=Object.keys(s.cards).filter(i=>s.cards[i].in===true).sort((x,y)=>"SMA".indexOf(s.cards[x].a)-"SMA".indexOf(s.cards[y].a));
+const plan=s.plan.filter(i=>ids.includes(i));
+return `<div class="plan">${ids.map(i=>{const n=plan.indexOf(i);return `<button ${attr}="${i}"><span class="nr ${n<0?"off":""}">${n<0?"–":n+1}</span><span><b>${CARD[i].t}</b><br><span class="note">${AW[s.cards[i].a]||""}</span></span></button>`}).join("")}</div>
+<button style="margin-top:10px" ${attr}="reset">Reihenfolge neu</button>`;
+}
+function brPts(s,b){let sc=0,mx=0;for(const[id]of CARDS[b]){const x=s.cards[id],k=CARD[id];mx+=PTS.karte+(k.x?0:PTS.aufwand);if(!x)continue;if((x.in===true)===!k.x)sc+=PTS.karte;if(x.in===true&&!k.x&&x.a===k.a)sc+=PTS.aufwand}return[sc,mx]}
+function standHTML(s){
+const n=s.done.length,sc=score(s);
+const stOf={tl:"Station 1",luft:"Station 2",anst:"Station 3"};
+return `<div class="stand"><div class="lvl"><div><b style="font-size:22px">Ast ${n} von 3</b><div class="bar"><i style="width:${n/3*100}%"></i></div></div>
+<div class="pts"><span>${sc.t}</span> Punkte</div></div>
+<div class="root"><span>Ladedruck zu gering · P0299</span></div>
+<div class="tree">${Object.entries(BR).map(([b,[nm,c]])=>{const done=s.done.includes(b);
+if(!done)return `<div class="br todo" style="--c:${c}"><h3>${nm}</h3><p class="note" style="margin:0 0 8px">${stOf[b]} · noch offen</p>${CARDS[b].map(()=>`<div class="leaf ghost">?</div>`).join("")}</div>`;
+const[p,m]=brPts(s,b);
+return `<div class="br" style="--c:${c}"><div class="row" style="flex-wrap:nowrap"><h3>${nm}</h3><span class="bp">${p}/${m}</span></div>${CARDS[b].map(([id,t])=>{const x=s.cards[id];if(!x)return "";const nr=s.plan.indexOf(id);
+return x.in?`<div class="leaf"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><b>${t}</b>${nr>=0?`<span class="nr">${nr+1}</span>`:""}</div><span class="note">Aufwand: ${AW[x.a]||"–"}${x.pp?" · "+esc(PRUEF.find(q=>q[0]===x.pp)[1]):""}</span></div>`:`<div class="leaf no"><b>${t}</b><span class="note">passt nicht</span></div>`}).join("")}</div>`}).join("")}</div>
+<div class="ticks" style="margin-top:10px"><span class="${sc.q?"y":""}">Kontrollfragen ${sc.q} P.</span><span class="${s.z1done?"y":""}">Zusatz Z1</span><span class="${+s.z2?.tl>0&&+s.z2?.lu>0?"y":""}">Zusatz Z2</span><span class="${sc.p?"y":""}">Reihenfolge</span></div></div>`}
+function vBaum(){
+const all=Object.keys(BR).every(b=>S.done.includes(b)),n=S.done.length;
+const msg=U.justDone?`<p class="card" style="margin:0 0 12px"><b>${BR[U.justDone][0]} abgegeben.</b> ${all?"Alle drei Äste stehen. Jetzt unten die Prüfreihenfolge festlegen.":"So steht euer Fehlerbaum gerade. Weiter an eine freie Station, die ihr noch nicht hattet, dort den QR-Code scannen."}</p>`:"";
+return `<div class="row"><h2 style="font-size:30px">Euer Fehlerbaum · Zwischenstand</h2><button class="noprint" id="prtS">Als PDF sichern</button></div>
+${msg}${standHTML(S)}
+<h3 style="font-size:22px;margin:22px 0 6px">Prüfreihenfolge für den Meister</h3>
+${all?`<p class="note">Tippt die Ursachen in der Reihenfolge an, in der ihr prüfen wollt: schnell und günstig vor aufwendig und teuer.</p>`+planHTML(S,"data-plan"):`<p class="note">Kommt, wenn alle drei Äste stehen (noch ${3-n}).</p>`}`;
+}
+
+/* ================= Simulation Luftseite ================= */
+function simHTML(){const F=U.sim;
+return `<div class="sim"><svg id="svg" viewBox="0 0 900 430" role="img" aria-label="Schaubild Luftweg: Luftfilter, Verdichter, Ladeluftkühler, Ansaugbrücke mit Ladedrucksensor, Motor, Turbine, Auspuff"></svg>
+<div class="seg" role="group" aria-label="Betriebszustand"><button data-load="voll" aria-pressed="${F.load==="voll"}">Volllast</button><button data-load="aus" aria-pressed="${F.load==="aus"}">Motor aus</button></div>
+<div id="meters" style="display:grid;gap:8px"></div>
+<div class="simctl">${[["filter","Luftfilter zugesetzt"],["hose","Ladeluftschlauch undicht"],["llk","Ladeluftkühler undicht"],["sensor","Ladedrucksensor misst falsch"]].map(([k,l])=>`<label class="tog"><input type="checkbox" id="f-${k}" data-f="${k}" ${F.f[k]?"checked":""}>${l}</label>`).join("")}</div>
+<div class="info" id="info" aria-live="polite"></div></div>`;
+}
+function calc(){const F=U.sim,f=F.f;let real,shown;
+if(F.load==="aus"){real=1000;shown=f.sensor?700:1000}else{real=Math.max(1080,1950-(f.filter?200:0)-(f.hose?450:0)-(f.llk?300:0));shown=f.sensor?real-450:real}
+return{real,shown,p:F.load==="aus"?0:Math.round(35+65*Math.max(0,Math.min(1,(shown-1000)/950))),dtc:F.load!=="aus"&&shown<1700}}
+function meters(){const m=calc(),pct=v=>Math.max(0,Math.min(100,(v-600)/16));
+$("meters").innerHTML=`<div class="meter"><div class="row"><span>Ladedruck (Anzeige Tester)</span><b class="mono">${m.shown} mbar</b></div><div class="track"><div class="fill" style="width:${pct(m.shown)}%;background:${m.dtc?"var(--bad)":"var(--ok)"}"></div>${U.sim.load==="voll"?`<div class="soll" style="left:${pct(1950)}%"></div>`:""}</div>
+<div class="row note"><span>${U.sim.load==="voll"?"Strich = Soll 1950 mbar":"Umgebungsdruck ca. 1000 mbar"}</span><span>${m.dtc?"P0299 wird gesetzt":""}</span></div></div>
+<div class="meter"><div class="row"><span>Leistung</span><b>${m.p} %</b></div><div class="track"><div class="fill" style="width:${m.p}%;background:var(--air)"></div></div></div>`}
+function info(){const[h,t]=INFO[U.sim.info];$("info").innerHTML=`<b>${h}:</b> ${t}`}
+function svg(){
+const m=calc(),f=U.sim.f,run=U.sim.load!=="aus";
+const pr=$("probe"),C={};for(const n of["ink","scr","air","exh","bad","mut"]){pr.style.color=`var(--${n})`;C[n]=getComputedStyle(pr).color}
+const sp=run?(1.8-0.9*(m.real-1000)/950).toFixed(2)+"s":"0s";
+const pipe=(d,c)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" opacity=".25"/>${run?`<path class="flow" style="--sp:${sp}" d="${d}" fill="none" stroke="${c}" stroke-width="12" stroke-linecap="round"/>`:""}`;
+const box=(id,x,y,w,h,l,bad,r=10)=>`<g class="hit" tabindex="0" role="button" aria-label="${l}" data-i="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${bad?C.bad:C.scr}" fill-opacity="${bad?0.15:1}" stroke="${bad?C.bad:C.ink}" stroke-width="2"/><text x="${x+w/2}" y="${y+h/2+7}" text-anchor="middle" font-size="19" font-weight="600" fill="${C.ink}">${l}</text></g>`;
+const circ=(id,cx,cy,l,c)=>`<g class="hit" tabindex="0" role="button" aria-label="${l}" data-i="${id}"><circle cx="${cx}" cy="${cy}" r="44" fill="${C.scr}" stroke="${c}" stroke-width="3"/><text x="${cx}" y="${cy+6}" text-anchor="middle" font-size="15" font-weight="600" fill="${C.ink}">${l}</text></g>`;
+const leak=(x,y,l)=>run?`<g><circle cx="${x}" cy="${y}" r="13" fill="${C.bad}"/><path d="M${x+(l?-14:14)} ${y-10} q${l?-14:14} -10 ${l?-28:28} 0 M${x+(l?-14:14)} ${y+2} q${l?-16:16} -6 ${l?-32:32} 4" stroke="${C.bad}" stroke-width="3" fill="none"/><text x="${x+(l?-50:50)}" y="${y+6}" text-anchor="${l?"end":"start"}" font-size="17" fill="${C.bad}" font-weight="600">zischt</text></g>`:"";
+$("svg").innerHTML=`${pipe("M150 175 H186",C.air)}${pipe("M230 131 V70 H330",C.air)}${pipe("M520 95 H620 V150",C.air)}${pipe("M620 200 V236",C.air)}${pipe("M520 330 H430 V300 H274",C.exh)}${pipe("M186 300 H60",C.exh)}
+<line x1="230" y1="219" x2="230" y2="256" stroke="${C.ink}" stroke-width="6"/><text x="242" y="243" font-size="15" fill="${C.mut}">Welle</text>
+${box("filter",24,145,126,60,"Luftfilter",f.filter)}${circ("comp",230,175,"Verdichter",C.air)}
+<g class="hit" tabindex="0" role="button" aria-label="Ladeluftschlauch" data-i="hose"><rect x="250" y="40" width="80" height="55" fill="transparent"/><text x="262" y="34" font-size="16" fill="${C.mut}">Ladeluftschlauch</text></g>
+${box("llk",330,45,190,60,"Ladeluftkühler",f.llk)}${box("brk",540,150,160,50,"Ansaugbrücke",false)}
+<g class="hit" tabindex="0" role="button" aria-label="Ladedrucksensor" data-i="sensor"><circle cx="720" cy="158" r="17" fill="${f.sensor?C.bad:C.air}" stroke="${C.ink}" stroke-width="2"/><text x="744" y="164" font-size="16" fill="${C.ink}" font-weight="600">Ladedruck-</text><text x="744" y="184" font-size="16" fill="${C.ink}" font-weight="600">sensor</text></g>
+${box("eng",520,236,220,110,"Motor",false,14)}${circ("turb",230,300,"Turbine",C.exh)}
+<text x="34" y="338" font-size="16" fill="${C.mut}">Auspuff</text><text x="34" y="128" font-size="16" fill="${C.mut}">Frischluft</text>
+${f.hose?leak(230,100,true):""}${f.llk?leak(425,122,false):""}
+<text x="24" y="410" font-size="16" fill="${C.mut}">Blau: Luft · Braun: Abgas · Flussgeschwindigkeit zeigt die Luftmenge</text>`;
+}
+
+/* ================= Lehrkraft ================= */
+const act=()=>TEAMS.filter(([k])=>TS[k]);
+function teamSel(id,val){return `<select id="${id}" style="max-width:240px">${act().map(([k,n])=>`<option value="${k}" ${k===val?"selected":""}>Team ${n}</option>`).join("")}</select>`}
+function ctlBar(){const l=left();
+return `<div class="card noprint" style="margin-bottom:14px"><div class="row"><div><b style="font-size:19px">Lernzirkel</b> <span class="note">${CTL.stop?"beendet, Team-Ansicht gesperrt":CTL.end?(l>0?"läuft, noch "+mmss(l):"Zeit abgelaufen, Teams arbeiten weiter"):"noch nicht gestartet"}</span></div>
+<div class="seg"><button id="c34">Start: 34 min</button><button id="cplus">+2 min</button><button id="cplus5">+5 min</button><button id="cstop">Arbeitsphase beenden</button><button id="cfree">iPads freigeben</button></div></div>
+<p class="note" style="margin:6px 0 0">Die Team-iPads zeigen die Restzeit nur zur Orientierung. Bei 0 arbeiten die Teams weiter. Erst „Arbeitsphase beenden“ sperrt die Team-Ansicht („iPad zuklappen“), „iPads freigeben“ hebt das wieder auf.</p></div>`}
+function vOv(){
+if(!act().length)return ctlBar()+`<p>Noch kein Team angemeldet. Zum Ausprobieren: Reiter „Einrichtung“, dort „Testdaten laden“.</p>`;
+return ctlBar()+`<div class="ov">${act().map(([k,n,c])=>{const s=TS[k],sc=score(s);return `<div class="card" style="border-top:6px solid ${c}"><div class="row"><b style="font-size:19px">Team ${n}</b><b>${sc.t} P.</b></div><span class="note">gerade: ${stName(s.at)}</span>
+<div class="ticks"><span class="${s.diag?"y":""}">Diagnose</span>${Object.entries(BR).map(([b,[bn]])=>`<span class="${s.done.includes(b)?"y":""}">${bn}</span>`).join("")}<span class="${s.z1done?"y":""}">Z1</span><span class="${score(s).z>=PTS.z2&&+s.z2?.tl>0?"y":""}">Z2</span><span class="${s.plan.length?"y":""}">Reihenfolge</span></div>
+<span class="note">am iPad: ${Object.values(s.tip||{}).map(esc).join(", ")||"–"}</span></div>`}).join("")}</div>`;
+}
+function vAeste(){
+if(!act().length)return vOv();
+const sel=U.ast||"";const[tk,bk]=sel.split("|");
+const grid=`<div class="agrid noprint"><span></span>${Object.entries(BR).map(([b,[n,c]])=>`<b style="color:${c}">${n}</b>`).join("")}${act().map(([k,n,c])=>`<b><span class="dot" style="background:${c}"></span>${n}</b>${Object.keys(BR).map(b=>`<button data-ast="${k}|${b}" aria-pressed="${sel===k+"|"+b}" ${TS[k].done.includes(b)?"":"class=\"off\""}>${TS[k].done.includes(b)?"zeigen":"offen"}</button>`).join("")}`).join("")}</div>`;
+let big="";if(tk&&TS[tk]){const[,tn,tc]=team(tk);big=`<div class="row" style="margin:14px 0 6px"><h2 style="font-size:30px"><span class="dot" style="background:${tc}"></span>Team ${tn}</h2><button id="astK" class="noprint">Diesen Ast in den Klassen-Fehlerbaum</button></div>${treeBranch(TS[tk],bk,true)}`}
+return `<p class="note noprint">Sicherung: Team und Ast antippen, der Ast erscheint groß am Beamer. Die Team-iPads sind ab jetzt gesperrt.</p>`+grid+big;
+}
+function vRank(){
+if(!act().length)return vOv();
+const R=act().map(([k,n,c])=>({k,n,c,sc:score(TS[k])})).sort((a,b)=>b.sc.t-a.sc.t);
+const show=U.rank||0;
+const pod=R.slice(0,3);
+return `<div class="row noprint"><p class="note" style="margin:0">Punkte nur für Qualität: Kontrollfragen beim ersten Versuch (${PTS.quiz}), Karte richtig zugeordnet (${PTS.karte}), Aufwand passend (${PTS.aufwand}), Z1 je richtige Prüfung (${PTS.z1}), Z2 (${PTS.z2}), vollständige Reihenfolge (${PTS.plan}). Tempo zählt nicht.</p>
+<div class="seg"><button id="r3">Top 3 aufdecken</button><button id="rall">Alle zeigen</button><button id="r0">Verdecken</button></div></div>
+<h2 style="font-size:34px;margin:16px 0 12px">Werkstatt-Team des Tages</h2>
+${show?`<div class="podium">${pod.map((r,i)=>`<div class="pod p${i+1}" style="border-top:10px solid ${r.c}"><span class="pl">${i+1}.</span><b>Team ${r.n}</b><span>${r.sc.t} Punkte</span></div>`).join("")}</div>`:`<p class="lock">Noch verdeckt.</p>`}
+${show===2?`<table style="margin-top:16px"><thead><tr><th>Platz</th><th>Team</th><th>Fragen</th><th>Fehlerbaum</th><th>Zusatz</th><th>Reihenfolge</th><th>Gesamt</th></tr></thead><tbody>${R.map((r,i)=>`<tr><td>${i+1}</td><td>${r.n}</td><td class="n">${r.sc.q}</td><td class="n">${r.sc.c}</td><td class="n">${r.sc.z}</td><td class="n">${r.sc.p}</td><td class="n"><b>${r.sc.t}</b></td></tr>`).join("")}</tbody></table>`:""}`;
+}
+function vDiff(){
+if(!act().length)return vOv();
+let h=`<p class="note">Wo die Teams verschieden entschieden haben, steht ein farbiger Rand. Darüber lohnt sich das Gespräch.</p><div class="scroll"><table><thead><tr><th>Ast</th><th>Karte</th><th>im Baum</th><th>passt nicht</th><th>Aufwand S · M · A</th><th>Erwartung</th></tr></thead><tbody>`;
+for(const b in CARDS)for(const[id,t,a]of CARDS[b]){let y=0,no=0,A={S:0,M:0,A:0};for(const[k]of act()){const c=TS[k].cards[id];if(c?.in===true){y++;if(c.a)A[c.a]++}else if(c?.in===false)no++}
+const sp=(y&&no)||[A.S,A.M,A.A].filter(Boolean).length>1;
+h+=`<tr class="${sp?"split":""}"><td>${BR[b][0]}</td><td>${t}</td><td class="n">${y}</td><td class="n">${no}</td><td class="n">${A.S} · ${A.M} · ${A.A}</td><td>${a?"Baum, "+AW[a]:"passt nicht"}</td></tr>`}
+return h+`</tbody></table></div>`;
+}
+function vTree(){if(!act().length)return vOv();if(!TS[U.lteam])U.lteam=act()[0][0];return `<p>${teamSel("lteam",U.lteam)}</p>${treeHTML(TS[U.lteam])}`}
+function planList(s){if(!s||!s.plan.length)return `<p class="note">Noch kein Prüfplan.</p>`;return `<ol class="plan" style="padding:0;list-style:none">${s.plan.map((i,n)=>`<li class="row" style="justify-content:flex-start;flex-wrap:nowrap"><span class="nr">${n+1}</span><span>${CARD[i].t}<br><span class="note">${esc(s.cards[i]?.p)}</span></span></li>`).join("")}</ol>`}
+function vCmp(){const a=act();if(a.length<2)return `<p>Mindestens zwei Teams nötig.</p>`;if(!TS[U.cmpA])U.cmpA=a[0][0];if(!TS[U.cmpB])U.cmpB=a[1][0];
+return `<p class="note">Zwei Prüfpläne nebeneinander: „Wer überzeugt den Meister?“</p><div class="cmp"><div class="card">${teamSel("cmpA",U.cmpA)}${planList(TS[U.cmpA])}</div><div class="card">${teamSel("cmpB",U.cmpB)}${planList(TS[U.cmpB])}</div></div>`}
+function leafEdit(s,id,t){const x=s.cards[id]||{};
+return `<div class="leaf ${x.in?"":"no"}"><b>${t}</b><div class="seg"><button data-kin="${id}|1" aria-pressed="${x.in===true}">Baum</button><button data-kin="${id}|0" aria-pressed="${x.in!==true}">passt nicht</button></div>
+${x.in?`<input type="text" data-kp="${id}" value="${esc(x.p)}" aria-label="Prüfung ${t}"><div class="seg">${Object.entries(AW).map(([k,l])=>`<button data-ka="${id}|${k}" aria-pressed="${x.a===k}">${l}</button>`).join("")}</div>`:""}</div>`}
+function vKlasse(){
+const a=act();if(!U.kSel&&a.length)U.kSel=a[0][0];
+return `<div class="row noprint"><p class="note" style="margin:0;max-width:640px">Ein Team stellt seinen Baum vor, die Klasse ergänzt und korrigiert, du änderst hier live mit. Danach als PDF für Mebis und die 3. UE.</p>
+<div class="seg">${a.length?teamSel("kSel",U.kSel)+`<button id="kFrom">Baum dieses Teams übernehmen</button>`:""}<button id="kExp">Mit Erwartung füllen</button></div></div>
+${K.from?`<p class="note noprint">Ausgangspunkt: ${esc(K.from)}</p>`:""}
+<h2 style="font-size:28px;margin:14px 0 10px">Klassen-Fehlerbaum mit Prüfplan</h2>
+<div class="noprint">${treeHTML(K,true)}</div>
+<div class="prt-only" style="display:none">${treeHTML(K)}</div>
+<h3 style="font-size:22px;margin:20px 0 6px">Prüfreihenfolge</h3>
+<div class="noprint">${planHTML(K,"data-kplan")}</div>
+<div class="prt-only" style="display:none">${planList(K)}</div>
+<button class="pri noprint" id="prtK" style="margin-top:14px">Als PDF drucken</button>
+<style>@media print{.prt-only{display:block!important}}</style>`;
+}
+function vSetup(){
+const base=location.href.split("#")[0];
+return `<div class="two"><div><h3 style="font-size:21px">Sitzung <span class="mono">${esc(U.code)}</span></h3><p>Für jede Klasse ein eigener Code: Adresse auf <span class="mono">#lehrer-</span><i>code</i> ändern, dann neue Schlüssel-QR-Codes drucken.</p>
+<p class="note">Verbindung: ${conn==="online"?"über ntfy.sh, die Teams senden ihren Stand hierher.":"nur dieses Gerät (z. B. in der Vorschau). Auf der GitHub-Seite verbindet sich die App über ntfy.sh. Die Teams arbeiten auch ohne Verbindung weiter."}</p></div>
+<div class="noprint" style="display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start"><button id="demo">Testdaten laden</button><button id="wipe">Stand dieser Sitzung löschen</button><button id="prt">QR-Codes drucken</button></div></div>
+<h3 style="font-size:21px;margin:18px 0 8px">Schlüsselanhänger (mit Sitzungscode)</h3><div class="qrs">${TEAMS.map(([k,n,c])=>`<div class="card" style="border-top:6px solid ${c}"><div class="qr" data-qr="${base}#team-${k}-${esc(U.code)}"></div><b>Team ${n}</b></div>`).join("")}</div>
+<h3 style="font-size:21px;margin:18px 0 8px">Stationen (für alle Sitzungen gleich)</h3><div class="qrs">${Object.keys(ST).map(k=>`<div class="card"><div class="qr" data-qr="${base}#st-${k}"></div><b>${stName(k)}</b></div>`).join("")}</div>`;
+}
+function demo(){
+const P={};for(const id in CARD)P[id]=CARD[id].p;
+const D=[["rot",{},["lu1","lu2","lu3","an3","an1","an2","lu4","tl2","tl3","tl1"],"anst-a"],["blau",{an3:"M"},["an3","lu1","lu2","lu3","an1","an2","an4","tl2","tl3","tl1"],"luft-b"],["gruen",{an4:0,tlx:1},["lu1","lu2","lu3","lu4","an3","an1","an2","tl2","tl1"],"turbo-a"]];
+for(const[k,ex,plan,at]of D){const s=blank();s.diag=true;s.at=at;s.done=["tl","luft","anst"];for(const b in QUIZ)s.quiz[b]={ok:true};
+for(const id in CARD){const c=CARD[id];if(ex[id]===0)s.cards[id]={in:false,w:"nicht sicher"};else if(ex[id]===1)s.cards[id]={in:true,p:"prüfen, ob sie klemmt",a:"M"};else if(c.x)s.cards[id]={in:false,w:"hat mit dem Ladedruck nichts zu tun"};else s.cards[id]={in:true,p:P[id],a:ex[id]||c.a}}
+s.plan=plan.filter(i=>s.cards[i]?.in);for(const b in QUIZ)QUIZ[b].forEach((x,i)=>{s.qf[b+i]=(k==="blau"&&i===1)?(x[2]+1)%3:x[2]});s.tip={tl:"Ali",luft:"Ben",anst:"Cem"};s.verm={rot:["Turbo","Schlauch undicht","Luftfilter"],blau:["Turbolader","LLK"],gruen:["Turbo kaputt","Ladedrucksensor","Einspritzdüse"]}[k];if(k==="rot"){s.z1done=true;for(const id in POK)if(s.cards[id]?.in)s.cards[id].pp=POK[id][0]}if(k==="gruen")s.z2={tl:"1850",lu:"95"};s.ts=Date.now();TS[k]=fix(s)}
+LS.set(tsKey(),TS);render();
+}
+function kSave(){LS.set(kKey(),K)}
+
+/* ================= Rahmen ================= */
+function render(){
+badge();tabs();let v;
+if(U.mode==="lehrer")v=({ov:vOv,verm:vVerm,aeste:vAeste,diff:vDiff,klasse:vKlasse,rank:vRank,setup:vSetup}[U.lt]||vOv)();
+else if(!ME.team)v=vPick();
+else if(!S.diag)v=vDiag();
+else if(U.tab==="baum")v=vBaum();
+else v=U.st&&ST[U.st]?vStation():vHome();
+if(U.mode==="team"&&ME.team&&S.diag&&stopped())v=`<div class="stopov"><h2>Zeit ist um.</h2><p>Lernzirkel beendet. iPad zuklappen und nach vorne schauen.</p></div>`;
+$("view").innerHTML=v;
+if(U.mode==="team"&&S.diag&&U.tab==="st"&&U.st&&ST[U.st]?.[0]==="luft"&&S.code?.luft&&$("info")){svg();meters();info()}
+if(U.mode==="lehrer"&&U.lt==="setup"&&window.QRCode)document.querySelectorAll("[data-qr]").forEach(el=>{new QRCode(el,{text:el.dataset.qr,width:136,height:136,correctLevel:QRCode.CorrectLevel.M})});
+}
+function resumeAt(){if(S.diag&&S.at&&ST[S.at]&&!U.st)U.st=S.at}
+async function pullRemote(){
+/* Stand des Teams vom Server holen, z. B. nach Tausch des iPads */
+try{const r=await fetch(`https://ntfy.sh/${topic()}/json?poll=1&since=all`);const t=await r.text();let best=null;
+for(const line of t.split("\n")){if(!line.trim())continue;try{const d=JSON.parse(line);if(d.event!=="message")continue;const m=JSON.parse(d.message);if(m.type==="team"&&m.team===ME.team&&(!best||(m.s.ts||0)>(best.ts||0)))best=m.s;if(m.type==="ctl"&&(m.ts||0)>(CTL.ts||0))CTL=m}catch(x){}}render();
+if(best&&(best.ts||0)>(S.ts||0)){S=fix(best);LS.set(sKey(),S);resumeAt();render()}}catch(e){}
+}
+function login(k,c){ME={team:k,code:c||ME.code||"demo"};LS.set("bw5-me",ME);S=fix(LS.get(sKey(),null));U.tab="st";U.stepD=0;U.fin="";U.finMsg="";U.ans={};U.st="";resumeAt();connect(false);if(!S.ts)save();render();pullRemote()}
+function openSt(k){if(!ST[k])return;U.st=k;U.tab="st";U.justDone="";U.ans={};if(ME.team){S.at=k;save()}render()}
+
+document.addEventListener("click",e=>{
+const b=e.target.closest("button,[data-i]");if(!b)return;const d=b.dataset;
+if(d.team){login(d.team);return}
+if(b.id==="finok"){checkFin();return}
+if(b.id==="codeok"){checkCode();return}
+if(b.id==="vmok"){addVerm();return}
+if(d.vdel!==undefined){S.verm.splice(+d.vdel,1);save();render();return}
+if(d.vh!==undefined){const H=LS.get("bw5-vh-"+code(),[]);const i=H.indexOf(d.vh);if(i<0)H.push(d.vh);else H.splice(i,1);LS.set("bw5-vh-"+code(),H);render();return}
+if(b.id==="tipok"){checkTip();return}
+if(b.id==="z1ok"){S.z1done=true;save();render();return}
+if(b.id==="c34"){sendCtl({end:Date.now()+34*60000,stop:false});return}
+if(b.id==="cplus"){sendCtl({end:Math.max(CTL.end||Date.now(),Date.now())+120000,stop:false});return}
+if(b.id==="cplus5"){sendCtl({end:Math.max(CTL.end||Date.now(),Date.now())+300000,stop:false});return}
+if(b.id==="cstop"){sendCtl({end:CTL.end,stop:true});return}
+if(b.id==="cfree"){sendCtl({end:0,stop:false});return}
+if(d.ast){U.ast=d.ast;render();return}
+if(b.id==="astK"&&U.ast){const[tk,bk]=U.ast.split("|");const s0=TS[tk];for(const[id]of CARDS[bk])if(s0.cards[id])K.cards[id]={...s0.cards[id]};K.from=(K.from?K.from+", ":"")+BR[bk][0]+" von Team "+team(tk)[1];kSave();U.lt="klasse";render();return}
+if(b.id==="r3"){U.rank=1;render();return}
+if(b.id==="rall"){U.rank=2;render();return}
+if(b.id==="r0"){U.rank=0;render();return}
+if(d.d){if(d.d==="done"){S.diag=true;save()}else U.stepD=+d.d;render();return}
+if(d.tab){if(U.mode==="lehrer")U.lt=d.tab;else if(d.tab==="out"){if(b.dataset.sure){ME={team:"",code:ME.code};LS.set("bw5-me",ME);S=blank();U.st="";history.replaceState(null,"",location.pathname+location.search)}else{b.dataset.sure="1";b.textContent="Wirklich abmelden?";return}}else U.tab=d.tab;render();return}
+if(d.st){openSt(d.st);return}
+if(d.big){U.big=!U.big;render();return}
+if(d.hv!==undefined){U.hv=+d.hv;U.hp="";render();return}
+if(d.hp){U.hp=d.hp;S.hs=S.hs||{};const a=S.hs[U.st]||(S.hs[U.st]=[]);if(!a.includes(d.hp)){a.push(d.hp);save()}render();return}
+if(d.q){const[bb,i,j]=d.q.split("|");U.ans[bb+i]=+j;if(S.qf[bb+i]===undefined){S.qf[bb+i]=+j;save()}if(QUIZ[bb].every((x,n)=>U.ans[bb+n]===x[2])){S.quiz[bb]={ok:true};save()}render();return}
+if(d.in){const[id,v]=d.in.split("|");if(S.done.includes(CARD[id].b))return;S.cards[id]={...(S.cards[id]||{}),in:v==="1"};save();render();return}
+if(d.a){const[id,v]=d.a.split("|");if(S.done.includes(CARD[id].b))return;S.cards[id].a=v;save();render();return}
+if(d.finish){if(!S.done.includes(d.finish))S.done.push(d.finish);U.justDone=d.finish;U.tab="baum";save();render();window.scrollTo(0,0);return}
+if(d.plan){if(d.plan==="reset")S.plan=[];else S.plan=S.plan.includes(d.plan)?S.plan.filter(x=>x!==d.plan):[...S.plan,d.plan];save();render();return}
+if(d.load){U.sim.load=d.load;render();return}
+if(d.i){U.sim.info=d.i;info();return}
+if(d.kin){const[id,v]=d.kin.split("|");K.cards[id]={...(K.cards[id]||{}),in:v==="1"};if(v!=="1")K.plan=K.plan.filter(x=>x!==id);kSave();render();return}
+if(d.ka){const[id,v]=d.ka.split("|");K.cards[id].a=v;kSave();render();return}
+if(d.kplan){if(d.kplan==="reset")K.plan=[];else K.plan=K.plan.includes(d.kplan)?K.plan.filter(x=>x!==d.kplan):[...K.plan,d.kplan];kSave();render();return}
+if(b.id==="kFrom"&&TS[U.kSel]){K=JSON.parse(JSON.stringify({cards:TS[U.kSel].cards,plan:TS[U.kSel].plan}));K.from="Baum von Team "+team(U.kSel)[1];kSave();render();return}
+if(b.id==="kExp"){K={cards:{},plan:[...EXP_PLAN],from:"Erwartungshorizont"};for(const id in CARD)K.cards[id]=CARD[id].x?{in:false}:{in:true,p:CARD[id].p,a:CARD[id].a};kSave();render();return}
+if(b.id==="demo"){demo();return}
+if(b.id==="wipe"){TS={};LS.set(tsKey(),TS);K={cards:{},plan:[],from:""};kSave();render();return}
+if(b.id==="prt"||b.id==="prtK"||b.id==="prtS"){try{window.print()}catch(x){}return}
+});
+document.addEventListener("keydown",e=>{
+if(e.key==="Enter"&&e.target.id==="fin"){checkFin();return}
+if(e.key==="Enter"&&e.target.id==="code"){checkCode();return}
+if(e.key==="Enter"&&e.target.id==="vm"){addVerm();return}
+if(e.key==="Enter"&&e.target.id==="tip"){checkTip();return}
+const g=e.target.closest&&e.target.closest("[data-i]");if(g&&(e.key==="Enter"||e.key===" ")){e.preventDefault();U.sim.info=g.dataset.i;info()}
+});
+document.addEventListener("input",e=>{const t=e.target,d=t.dataset;
+if(t.id==="fin")U.fin=t.value;
+if(t.id==="code")U.code2=t.value;
+if(t.id==="vm")U.vm=t.value;
+if(t.id==="tip")U.tip=t.value;
+if(t.id==="z2tl"||t.id==="z2lu"){S.z2[t.id==="z2tl"?"tl":"lu"]=t.value.slice(0,8);save();badge()}
+if(d.p){S.cards[d.p].p=t.value.slice(0,80);save()}
+if(d.w){S.cards[d.w].w=t.value.slice(0,80);save()}
+if(d.kp){K.cards[d.kp].p=t.value.slice(0,80);kSave()}
+});
+document.addEventListener("change",e=>{const t=e.target;
+if(t.dataset.f){U.sim.f[t.dataset.f]=t.checked;svg();meters()}
+if(t.dataset.pp&&!S.z1done){S.cards[t.dataset.pp].pp=t.value;save();render()}
+if(t.id==="lteam"){U.lteam=t.value;render()}if(t.id==="cmpA"){U.cmpA=t.value;render()}if(t.id==="cmpB"){U.cmpB=t.value;render()}if(t.id==="kSel"){U.kSel=t.value}
+});
+function checkFin(){
+const v=($("fin").value||"").trim().toUpperCase().replace(/\s/g,"");U.fin=v;
+if(v.length!==4)U.finMsg="Gebt die letzten 4 Stellen aus dem Fahrzeugschein ein.";
+else if(v!==FIN.slice(-4))U.finMsg="Das passt nicht zur ausgelesenen FIN. Vergleicht noch einmal mit Feld E im Fahrzeugschein.";
+else{U.finMsg="";U.stepD=1}
+render();
+}
+
+/* ================= Adresse ================= */
+function route(){
+const h=location.hash.slice(1);let m;
+if((m=/^lehrer(?:-([a-z0-9]{2,12}))?$/.exec(h))){U.mode="lehrer";U.code=m[1]||"demo";TS=LS.get(tsKey(),{});CTL=LS.get("bw5-ctl-"+code(),CTL);K=LS.get(kKey(),{cards:{},plan:[],from:""});connect(true);render();return}
+U.mode="team";CTL=LS.get("bw5-ctl-"+(ME.code||"demo"),CTL);
+if((m=/^team-([a-z]+)(?:-([a-z0-9]{2,12}))?$/.exec(h))&&team(m[1])){if(ME.team!==m[1]||ME.code!==(m[2]||ME.code))login(m[1],m[2]);else{S=fix(LS.get(sKey(),null));resumeAt();connect(false);render();pullRemote()}history.replaceState(null,"",location.pathname+location.search);return}
+if(ME.team){S=fix(LS.get(sKey(),null));resumeAt()}
+connect(false);if(ME.team)pullRemote();
+if((m=/^st-([a-z]+-[a-z0-9])$/.exec(h))&&ST[m[1]]){history.replaceState(null,"",location.pathname+location.search);if(ME.team&&S.diag){openSt(m[1]);return}U.st=m[1]}
+render();
+}
+addEventListener("hashchange",route);
+/* Mehrere Tabs (jeder QR-Scan mit der Kamera kann einen neuen Safari-Tab öffnen): immer den neuesten Stand aus dem Speicher nehmen */
+function syncTab(){if(U.mode!=="team"||!ME.team)return;const n=LS.get(sKey(),null);if(n&&(n.ts||0)>(S.ts||0)){S=fix(n);render()}}
+addEventListener("storage",e=>{if(e.key===sKey()||e.key==="bw5-me"){const m=LS.get("bw5-me",ME);if(m.team!==ME.team){ME=m;S=fix(LS.get(sKey(),null));render();return}syncTab()}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncTab()});
+addEventListener("focus",syncTab);
+let wasStop=false;setInterval(()=>{if(!CTL.end)return;const st=!!stopped();if(st!==wasStop){wasStop=st;render()}else{badge();if(U.mode==="lehrer"&&U.lt==="ov"&&$("view").querySelector(".card .note")){const el=$("view").querySelector(".card .note");el.textContent=CTL.stop?"beendet, Team-Ansicht gesperrt":(left()>0?"läuft, noch "+mmss(left()):"Zeit abgelaufen, Teams arbeiten weiter")}}},1000);
+window.claude?.hot?.snapshot?.(()=>({U,S,ME}));
+const boot=d=>{if(d&&d.U){Object.assign(U,d.U);if(d.ME)ME=d.ME}route();if(d&&d.S&&U.mode==="team"&&ME.team){S=d.S;render()}};
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
