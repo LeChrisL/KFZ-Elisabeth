@@ -68,12 +68,19 @@ a{color:var(--air)}
 .ecu{display:grid;gap:8px;margin-top:14px}
 .ecu button{text-align:start;display:flex;justify-content:space-between}
 .box p{margin:0 0 8px}.box ol{margin:4px 0 0;padding-left:1.3em}.box li{margin-bottom:6px}.bh{font-size:20px;margin:0 0 8px}
+.waitov{text-align:center;padding:48px 20px;max-width:640px;margin:0 auto}
+.waitov h2{font-size:30px;margin:0 0 18px}
+.waitov .big{font-size:24px;font-weight:700;margin:22px 0 8px}
+.wv{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.wv span{background:var(--soft);border-radius:999px;padding:8px 16px;font-size:20px;font-weight:600}
+.bonusbox{border:2px dashed var(--line);margin-top:14px}
+.q.bonus p:first-child{font-weight:600}
 .hsfig{position:relative;border-radius:10px;overflow:hidden;background:#000;max-width:560px;margin:0 auto}
 .hsfig img{display:block;width:100%;height:auto}
 .hsp{position:absolute;transform:translate(-50%,-50%);width:38px;height:38px;min-height:0;padding:0;border-radius:50%;border:3px solid #fff;background:var(--hc);color:#fff;font-weight:700;font-size:17px;box-shadow:0 2px 6px rgba(0,0,0,.45);cursor:pointer}
 .hsp.sn{opacity:.8}
 .hsp.on{outline:4px solid #fff;outline-offset:2px;transform:translate(-50%,-50%) scale(1.15);opacity:1}
-.hsinfo{border-left:6px solid var(--hc);background:#fff;border-radius:8px;padding:10px 12px;margin-top:10px;min-height:64px}
+.hsinfo{border-left:6px solid var(--hc);background:var(--scr);color:var(--ink);border-radius:8px;padding:10px 12px;margin-top:10px;min-height:64px}
 .hsinfo p{margin:4px 0 0;font-size:17px;line-height:1.45}
 .hint{background:var(--scr);border-radius:8px;padding:8px 10px;font-size:16px}
 #code{font:500 24px "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;padding:10px;border:2px solid var(--line)}
@@ -84,6 +91,7 @@ a{color:var(--air)}
 .stopov{text-align:center;padding:80px 20px}.stopov h2{font-size:48px}.stopov p{font-size:24px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.chip2{display:inline-flex;align-items:center;gap:6px;background:var(--scr);border:1px solid var(--line);border-radius:99px;padding:6px 6px 6px 14px;font-size:18px}.chip2 button{border:0;background:transparent;font-size:20px;padding:0 8px;min-height:0}
 .cloud{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px 28px;min-height:300px;padding:24px;border:1px solid var(--line);border-radius:14px;background:var(--scr)}
+:root{--w1:light-dark(#B83A22,#FF8A70);--w2:light-dark(#1F7A6F,#5FD3C1);--w3:light-dark(#3D5A80,#8FB4FF);--w4:light-dark(#7A3E9D,#D7A6FF);--w5:light-dark(#8A5A00,#FFC857)}
 .cw{border:0;background:transparent;font-weight:700;line-height:1.05;padding:2px 4px;min-height:0}.cwh{font-size:14px;padding:2px 8px;min-height:0}
 .split{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px;align-items:start}
 .split.big{grid-template-columns:1fr}
@@ -197,25 +205,36 @@ a:["Steuerbox aus. Pumpt bis ca. 0,6 bar Unterdruck. Wie stehen die Leitschaufel
 const CODE="KOLBEN";
 const PRUEF=[["P1","Sichtprüfung"],["P2","Ladeluftstrecke abdrücken"],["P3","Motor aus: Ladedruck am Tester ablesen (ca. 1000 mbar?)"],["P4","Unterdruck an der Unterdruckdose messen"],["P5","Stellglieddiagnose N75 mit dem Tester"],["P6","Unterdruckdose mit Handpumpe auf Dichtheit prüfen"],["P7","Unterdruck an der Vakuumpumpe messen"],["P8","Gängigkeit der Leitschaufeln mit Handpumpe prüfen"],["P9","Abgasanlage auf Rußspuren prüfen, abhören"],["P10","Lader ausbauen, Wellenspiel prüfen"]];
 const POK={lu1:["P1"],lu2:["P1","P2"],lu3:["P2","P1"],lu4:["P3"],an1:["P4"],an2:["P5"],an3:["P6"],an4:["P7"],tl1:["P10"],tl2:["P8"],tl3:["P9"]};
-const PTS={quiz:2,karte:2,aufwand:1,z1:1,z2:4,plan:3};
+const PTS={quiz:2,bonus:2,karte:2,aufwand:1,z1:1,z2:4,plan:3};
 /* Qualitätspunkte, kein Tempo. Kartenpunkte zählen erst nach "Station abschließen". */
 function score(s){if(!s)return{t:0,q:0,c:0,z:0,p:0};let q=0,c=0,z=0,p=0;
 for(const b in QUIZ)QUIZ[b].forEach((x,i)=>{if(s.qf&&s.qf[b+i]===x[2])q+=PTS.quiz});
+for(const b in QB)QB[b].forEach((x,i)=>{if(s.qf&&s.qf['B'+b+i]===x[2])q+=PTS.bonus});
 for(const b of s.done||[])for(const[id]of CARDS[b]){const x=s.cards[id],k=CARD[id];if(!x)continue;if((x.in===true)===!k.x)c+=PTS.karte;if(x.in===true&&!k.x&&x.a===k.a)c+=PTS.aufwand}
 if(s.z1done)for(const id in POK){const x=s.cards[id];if(x&&x.in===true&&POK[id].includes(x.pp))z+=PTS.z1}
 if(s.z2&&+s.z2.tl>0&&+s.z2.lu>0)z+=PTS.z2;
 const inn=Object.keys(s.cards||{}).filter(i=>s.cards[i].in===true);if(inn.length&&inn.every(i=>(s.plan||[]).includes(i)))p+=PTS.plan;
 return{t:q+c+z+p,q,c,z,p}}
 const QUIZ={
-tl:[["Woher bekommt die Turbine ihre Energie?",["Aus dem Abgas","Vom Keilriemen","Von einem Elektromotor"],0,"Das Abgas strömt durch die Turbine und dreht sie."],
-["Die Leitschaufeln werden eng gestellt. Was passiert?",["Abgas trifft schneller auf das Turbinenrad, der Ladedruck steigt","Der Ladedruck sinkt","Der Ladedruck bleibt gleich"],0,"Wie beim Daumen auf dem Gartenschlauch: enger Querschnitt, schnelleres Abgas."],
-["Was treibt den Verdichter an?",["Die Welle, auf der auch die Turbine sitzt","Die Kurbelwelle direkt","Der Ladeluftkühler"],0,"Turbine und Verdichter sitzen auf einer gemeinsamen Welle."]],
+tl:[["Woher bekommt das Turbinenrad seine Energie?",["Aus dem heißen Abgas: Es gibt Wärme- und Bewegungsenergie ab","Vom Keilriemen der Kurbelwelle","Vom Verdichterrad, das es antreibt"],0,"Das Abgas strömt auf das Turbinenrad und dreht es an. Dabei kühlt es ab."],
+["Wenig Abgas bei niedriger Drehzahl: Wie stellen sich die Leitschaufeln?",["Flach: Der Durchgang wird eng, das Abgas strömt schneller, der Ladedruck kommt früh","Steil: Der Durchgang wird weit, damit mehr Abgas durchpasst","Gar nicht, die Leitschaufeln sind fest eingebaut"],0,"Wie der Müller am Bach: Wenig Wasser, also den Bach verengen, damit das Rad schnell genug dreht."],
+["Warum wird die Luft im Verdichter heiß?",["Weil sie zusammengepresst wird","Weil das Abgas durch sie hindurchströmt","Weil der Luftfilter sie erwärmt"],0,"Verdichten erwärmt die Luft. Darum kühlt der Ladeluftkühler sie danach wieder."]],
 luft:[["Der Ladeluftschlauch ist undicht. Was passiert unter Last mit dem Ladedruck?",["Er sinkt","Er steigt","Er bleibt gleich"],0,"Ladeluft entweicht, bevor sie im Motor ankommt."],
 ["Motor aus, der Tester zeigt 700 mbar Ladedruck. Was ist wahrscheinlich defekt?",["Der Ladedrucksensor","Der Luftfilter","Der Ladeluftkühler"],0,"Bei stehendem Motor muss etwa der Umgebungsdruck (ca. 1000 mbar) angezeigt werden."],
 ["Wozu dient der Ladeluftkühler?",["Kalte Luft ist dichter, so kommt mehr Sauerstoff in den Zylinder","Er schützt die Turbine vor Hitze","Er filtert die Luft"],0,"Mehr Sauerstoff, mehr Kraftstoff kann verbrennen."]],
 anst:[["In welcher Reihenfolge arbeitet die Regelstrecke?",["Vakuumpumpe → N75 → Unterdruckdose → Leitschaufeln","N75 → Vakuumpumpe → Leitschaufeln → Unterdruckdose","Unterdruckdose → N75 → Vakuumpumpe → Leitschaufeln"],0,"Die Pumpe liefert Unterdruck, das N75 dosiert ihn, die Dose bewegt die Schaufeln."],
-["Kein Unterdruck an der Dose. Wie stehen die Leitschaufeln?",["Weit offen (Notlauf), wenig Ladedruck","Eng, viel Ladedruck","Der Motor geht aus"],0,"Ohne Unterdruck geht der Lader in den Notlauf: größter Querschnitt."],
+["Kein Unterdruck an der Dose. Wie stehen die Leitschaufeln?",["Steil, Durchgang weit (Notlauf), wenig Ladedruck","Flach, Durchgang eng, viel Ladedruck","Der Motor geht aus"],0,"Ohne Unterdruck drückt die Feder die Schaufeln in die Notlaufstellung."],
 ["Wer gibt dem N75 den Befehl?",["Das Motorsteuergerät","Der Ladedrucksensor direkt","Die Vakuumpumpe"],0,"Das Steuergerät vergleicht Soll und Ist und steuert das N75 an."]]};
+const QB={
+tl:[["Die Unterdruckdose verliert ihren Unterdruck. Welche Stellung nehmen die Leitschaufeln ein, und warum ist das so gewollt?",["Steil (weit): Notlauf, der Ladedruck kann nicht zu hoch werden und den Motor schädigen","Flach (eng): damit der Motor trotzdem volle Leistung hat","Sie bleiben in der Stellung, in der sie gerade waren"],0,"Die Feder drückt die Schaufeln steil. So kann ohne Regelung kein gefährlich hoher Ladedruck entstehen."],
+["Was kann der elektrische Stellmotor (1b) besser als die Unterdruckdose (1a)?",["Er stellt schneller und genauer und meldet seine Position an das Steuergerät zurück","Er braucht kein Motorsteuergerät","Er erzeugt den Ladedruck selbst"],0,"Der Stellmotor bekommt ein Signal vom Steuergerät, fährt die Position an und meldet sie zurück. Unterdruck braucht er nicht."],
+["Ein Kunde wechselt das Motoröl nie. Welcher Teil des Laders ist am stärksten gefährdet?",["Die Lagerung der Welle, weil der Ölfilm fehlt oder das Öl verkokt","Die Leitschaufeln","Das Verdichtergehäuse"],0,"Die Welle dreht weit über 100 000-mal pro Minute im Ölfilm. Ohne gutes Öl ist die Lagerung schnell zerstört."]],
+luft:[["Der Ladeluftschlauch auf der heißen Seite ist abgerutscht. Was bemerkt der Kunde zuerst?",["Zischen unter Last und deutlich weniger Leistung","Der Motor springt nicht an","Weißer Rauch beim Kaltstart"],0,"Unter Last ist der Ladedruck am höchsten. Dann entweicht die Luft hörbar."],
+["Warum ist ein zugesetzter Innenraumfilter keine Ursache für zu wenig Ladedruck?",["Er sitzt im Luftweg der Lüftung, nicht im Ansaugweg des Motors","Weil er erst nach dem Verdichter sitzt","Weil er nur bei eingeschalteter Klimaanlage wirkt"],0,"Der Innenraumfilter reinigt die Luft für den Fahrgastraum. Mit dem Motor hat er nichts zu tun."],
+["Warum findet man an einem undichten Ladeluftkühler oft Ölspuren außen?",["Die Ladeluft enthält immer etwas Ölnebel, der an der undichten Stelle austritt","Weil der Ladeluftkühler mit Öl gekühlt wird","Weil der Kühler mit Motoröl befüllt ist"],0,"Etwas Öl gelangt immer in den Ladeluftweg. An der Leckstelle sammelt es sich außen."]],
+anst:[["Der Stecker am N75 ist abgezogen. Was passiert?",["An der Dose liegt Atmosphärendruck an, die Schaufeln stehen steil: Notlauf, wenig Ladedruck","An der Dose liegt voller Unterdruck an, der Ladedruck wird zu hoch","Nichts, das N75 arbeitet ohne Strom weiter"],0,"Stromlos lässt das N75 Atmosphärendruck zur Dose. Das ist die Notlaufstellung."],
+["Das Steuergerät erhöht das Tastverhältnis am N75. Was passiert?",["Mehr Unterdruck an der Dose, die Schaufeln stellen sich flacher, der Ladedruck steigt","Weniger Unterdruck an der Dose, der Ladedruck sinkt","Die Dose wird belüftet, der Lader geht in den Notlauf"],0,"Höheres Tastverhältnis heißt: Das N75 lässt mehr Unterdruck zur Dose durch."],
+["Die Unterdruckleitung zur Dose hat einen Riss. Welche Prüfung findet das am schnellsten?",["Sichtprüfung und Unterdruck an der Dose messen","Lader ausbauen und Wellenspiel prüfen","Ladeluftstrecke abdrücken"],0,"Erst die schnellen, günstigen Prüfungen: sehen, tasten, messen. Ausbauen kommt zuletzt."]]};
 const FIN="WV2ZZZ70Z2H045617";
 const INFO={filter:["Luftfilter","Reinigt die Ansaugluft. Ist er zugesetzt, saugt der Verdichter gegen einen Widerstand an: Es kommt weniger Luft in den Motor."],comp:["Verdichter","Verdichtet die Ansaugluft. Er sitzt auf einer Welle mit der Turbine und wird vom Abgas angetrieben."],hose:["Ladeluftschlauch","Führt die verdichtete Luft vom Verdichter zum Ladeluftkühler und weiter zur Ansaugbrücke. Ist er rissig oder abgerutscht, entweicht Ladeluft, oft mit Zischen unter Last."],llk:["Ladeluftkühler","Kühlt die verdichtete Luft. Kalte Luft ist dichter, so passt mehr Sauerstoff in den Zylinder. Ist er undicht, geht Ladedruck verloren."],sensor:["Ladedrucksensor","Misst den Druck in der Ansaugbrücke. Das Steuergerät regelt danach. Misst er zu wenig, nimmt das Steuergerät Einspritzmenge zurück, obwohl genug Luft da ist."],brk:["Ansaugbrücke","Verteilt die Ladeluft auf die fünf Zylinder."],eng:["Motor","2,5-l-Fünfzylinder-Diesel. Mehr Luft im Zylinder heißt: mehr Kraftstoff kann verbrennen, mehr Leistung."],turb:["Turbine (VTG)","Wird vom Abgas angetrieben und treibt über die Welle den Verdichter."]};
 
@@ -243,9 +262,10 @@ es.onopen=()=>{opened=true;conn="online";badge()};
 es.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.event!=="message")return;const m=JSON.parse(d.message);if(listen)apply(m);else applyCtl(m)}catch(x){}};
 es.onerror=()=>{if(!opened){conn="lokal";badge();es.close()}};}catch(e){conn="lokal"}
 }
-function sendCtl(c){CTL={...c,type:"ctl",ts:Date.now()};LS.set("bw5-ctl-"+code(),CTL);try{bc?.postMessage(CTL)}catch(e){}if(conn==="online")fetch(`https://ntfy.sh/${topic()}`,{method:"POST",body:JSON.stringify(CTL)}).catch(()=>{});render()}
+function sendCtl(c){CTL={...CTL,...c,type:"ctl",ts:Date.now()};LS.set("bw5-ctl-"+code(),CTL);try{bc?.postMessage(CTL)}catch(e){}if(conn==="online")fetch(`https://ntfy.sh/${topic()}`,{method:"POST",body:JSON.stringify(CTL)}).catch(()=>{});render()}
 const left=()=>CTL.end?Math.max(0,Math.round((CTL.end-Date.now())/1000)):null;
 const stopped=()=>!!CTL.stop;
+const isGo=()=>!!(CTL.go||CTL.end);
 const mmss=t=>Math.floor(t/60)+":"+String(t%60).padStart(2,"0");
 function save(){
 S.ts=Date.now();LS.set(sKey(),S);const m={type:"team",team:ME.team,s:S};
@@ -307,10 +327,17 @@ return `<h2 style="font-size:30px">01 Motorelektronik · Fehlerspeicher</h2>
 <p><b>In den Werkstattauftrag:</b> FIN geprüft abhaken, Motorkennbuchstabe und Fehlercode eintragen.</p>
 <button class="pri" data-d="3">Weiter: Vermutungen</button>`;
 }
+function vWait(){
+const v=(S.verm||[]).filter(Boolean);
+return `<div class="waitov"><p class="note" style="margin:0 0 6px">Team ${team(ME.team)[1]}</p><h2>Danke, eure Vermutungen sind angekommen.</h2>
+${v.length?`<div class="wv">${v.map(x=>`<span>${esc(x)}</span>`).join("")}</div>`:""}
+<p class="big">Schaut jetzt nach vorne. Gleich geht es gemeinsam weiter.</p>
+<p class="note">Die Stationen werden freigegeben, wenn der Lernzirkel beginnt. Bis dahin: iPad zur Seite legen.</p></div>`;
+}
 function vHome(){
 const left=Object.keys(BR).filter(b=>!S.done.includes(b));
 return `<h2 style="font-size:30px">${left.length?"Scannt den QR-Code an eurer Station":"Alle drei Stationen geschafft"}</h2>
-<p>${left.length?"Der QR-Code liegt am Stationstisch. Er wird aufgedeckt, wenn der Lernzirkel beginnt. Bis dahin: iPad zur Seite legen.":"Legt jetzt im Reiter „Ganzer Fehlerbaum“ euren Prüfplan fest."}</p>
+<p>${left.length?"Geht mit dem iPad an eure Station und scannt den QR-Code auf dem Tischschild.":"Legt jetzt im Reiter „Ganzer Fehlerbaum“ euren Prüfplan fest."}</p>
 ${S.done.length?standHTML(S):miniTree()}
 <details class="noprint" style="margin-top:22px"><summary class="note">Ohne QR-Code: Station von Hand wählen</summary><div class="ecu" style="max-width:520px">${Object.keys(ST).map(k=>`<button data-st="${k}"><span>${stName(k)}</span><span>öffnen</span></button>`).join("")}</div></details>`;
 }
@@ -377,6 +404,7 @@ ${b==="luft"?codeHTML():""}
 ${b==="luft"&&open?simHTML():""}
 <h3 style="font-size:21px;margin:14px 0 8px">Kontrollfragen ${ok?"✓":""}</h3>
 ${!tip?`<p class="note">Erst eintragen, wer das iPad bedient.</p>`:open?quizHTML(b):`<p class="note">Erst das Wort aus den Karten eingeben.</p>`}`;
+if(code()==="demo")L+=`<p class="note" style="margin-top:18px">Testmodus: <button data-home="1">Andere Station wählen</button></p>`;
 return `<div class="split ${U.big?"big":""}"><div>${L}</div><aside class="side" style="--c:${bc2}">${sideHTML(b,ok)}</aside></div>`;
 }
 function codeHTML(){
@@ -397,13 +425,14 @@ if(v.split(" ").length>3){U.vmMsg="Höchstens drei Wörter.";render();return}
 if(S.verm.map(x=>x.toLowerCase()).includes(v.toLowerCase())){U.vmMsg="Das habt ihr schon.";render();return}
 if(S.verm.length>=3)return;S.verm.push(v);U.vm="";U.vmMsg="";save();render()}
 const VSYN={turbo:"Turbolader",turbolader:"Turbolader",lader:"Turbolader",abgasturbolader:"Turbolader","turbo defekt":"Turbolader","turbolader defekt":"Turbolader","turbo kaputt":"Turbolader","turbolader kaputt":"Turbolader",llk:"Ladeluftkühler",ladeluftkühler:"Ladeluftkühler",luftfilter:"Luftfilter",schlauch:"Schlauch undicht","schlauch undicht":"Schlauch undicht",ladeluftschlauch:"Ladeluftschlauch",sensor:"Sensor",ladedrucksensor:"Ladedrucksensor"};
-const vnorm=v=>{const k=v.toLowerCase().replace(/[.,!?;:"'„“]/g,"").trim();return VSYN[k]||k.charAt(0).toUpperCase()+k.slice(1)};
+const lev=(a,b)=>{const m=a.length,n=b.length;if(Math.abs(m-n)>1)return 9;let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]};
+const vnorm=v=>{const k=v.toLowerCase().replace(/[.,!?;:"'„“]/g,"").trim();if(VSYN[k])return VSYN[k];if(k.length>=6)for(const s in VSYN)if(s.length>=6&&lev(k,s)<=1)return VSYN[s];return k.charAt(0).toUpperCase()+k.slice(1)};
 function vVerm(){
 const C={};let n=0;for(const[k]of act()){const s=TS[k];if(!s.verm||!s.verm.length)continue;n++;for(const v of s.verm){const w=vnorm(v);C[w]=(C[w]||0)+1}}
 const H=LS.get("bw5-vh-"+code(),[]);
 const W=Object.entries(C).filter(([w])=>!H.includes(w)).sort((a,b)=>b[1]-a[1]);
 const mx=W.length?W[0][1]:1;const ord=[];W.forEach((x,i)=>{if(i%2)ord.push(x);else ord.unshift(x)});
-const pal=["#B83A22","#1F7A6F","#3D5A80","#1E1E2E","#8A5A00"];
+const pal=["var(--w1)","var(--w2)","var(--w3)","var(--w4)","var(--w5)"];
 return `<div class="row noprint"><p class="note" style="margin:0">${n} von ${act().length} Teams haben Vermutungen eingetragen. Wort antippen blendet es aus (z. B. Unpassendes).</p></div>
 <h2 style="font-size:34px;margin:10px 0">Was könnte dahinterstecken?</h2>
 <div class="cloud">${ord.length?ord.map(([w,c],i)=>`<button class="cw" data-vh="${esc(w)}" style="font-size:${Math.round(26+70*(c-1)/Math.max(1,mx-1))}px;color:${pal[i%pal.length]}" title="${c}×">${esc(w)}</button>`).join(""):`<p class="note">Noch keine Vermutungen.</p>`}</div>
@@ -428,8 +457,15 @@ return `<h2 style="font-size:30px">Zusatz Z2 · Was kostet der Turbo-Tausch?</h2
 <div class="card fin"><label for="z2lu" style="font-weight:600">Ladeluftschlauch oder N75, gesamt in €</label><input type="number" id="z2lu" min="0" value="${esc(S.z2.lu)}"></div></div>
 <p>Formuliert einen Satz für den Meister: Warum bestellen wir nicht sofort einen neuen Turbo?</p>`;
 }
+const hsh=t=>{let h=2166136261;for(const c of t)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
+const perm=(n,seed)=>{const a=[...Array(n).keys()];let x=seed||1;for(let i=n-1;i>0;i--){x=(Math.imul(x,1103515245)+12345)>>>0;const j=x%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+function qList(b,L,bon){
+return L.map(([q,opts,r,why],i)=>{const key=(bon?"B":"")+b+i,a=U.ans[key]??(bon?(S.qf[key]===r?r:undefined):(S.quiz[b]?.ok?r:undefined)),P=perm(opts.length,hsh((ME.team||"x")+key));
+return `<div class="q${bon?" bonus":""}"><p>${bon?"★ Bonus "+(i+1):(i+1)+"."} ${q}</p><div class="opts">${P.map(j=>`<button data-q="${b}|${i}|${j}|${bon?1:0}" class="${a===j?(j===r?"right":"wrong"):""}" ${a===r?"disabled":""}>${opts[j]}</button>`).join("")}</div>${a===undefined?"":`<p class="fb" style="color:${a===r?"var(--ok)":"var(--bad)"}">${a===r?"Richtig. "+why:bon?"Leider nicht. Bonuspunkte gibt es nur beim ersten Versuch, versucht es trotzdem noch einmal.":"Noch nicht. Schaut am Exponat nach und versucht es erneut."}</p>`}</div>`}).join("");
+}
 function quizHTML(b){
-return QUIZ[b].map(([q,opts,r,why],i)=>{const a=U.ans[b+i]??(S.quiz[b]?.ok?r:undefined);return `<div class="q"><p>${i+1}. ${q}</p><div class="opts">${opts.map((o,j)=>`<button data-q="${b}|${i}|${j}" class="${a===j?(j===r?"right":"wrong"):""}" ${a===r?"disabled":""}>${o}</button>`).join("")}</div>${a===undefined?"":`<p class="fb" style="color:${a===r?"var(--ok)":"var(--bad)"}">${a===r?"Richtig. "+why:"Noch nicht. Schaut am Exponat nach und versucht es erneut."}</p>`}</div>`}).join("");
+const ok=S.quiz[b]?.ok;
+return qList(b,QUIZ[b],false)+(ok&&QB[b]?`<div class="box bonusbox"><h3 class="bh">★ Bonusfragen (freiwillig, schwerer)</h3><p class="note" style="margin:0 0 8px">Je ${PTS.bonus} Bonuspunkte, wenn der erste Versuch stimmt. Ihr könnt den Ast auch vorher abgeben.</p>${qList(b,QB[b],true)}</div>`:"");
 }
 function sideHTML(b,ok){
 let h=`<h3>Euer Ast: ${BR[b][0]}</h3>`;
@@ -523,8 +559,10 @@ ${f.hose?leak(230,100,true):""}${f.llk?leak(425,122,false):""}
 /* ================= Lehrkraft ================= */
 const act=()=>TEAMS.filter(([k])=>TS[k]);
 function teamSel(id,val){return `<select id="${id}" style="max-width:240px">${act().map(([k,n])=>`<option value="${k}" ${k===val?"selected":""}>Team ${n}</option>`).join("")}</select>`}
-function ctlBar(){const l=left();
-return `<div class="card noprint" style="margin-bottom:14px"><div class="row"><div><b style="font-size:19px">Lernzirkel</b> <span class="note">${CTL.stop?"beendet, Team-Ansicht gesperrt":CTL.end?(l>0?"läuft, noch "+mmss(l):"Zeit abgelaufen, Teams arbeiten weiter"):"noch nicht gestartet"}</span></div>
+function ctlBar(){const l=left();const A=act(),vd=A.filter(([k])=>TS[k]?.diag).length;
+return `<div class="card noprint" style="margin-bottom:14px;border-left:6px solid ${isGo()?"var(--ok,#2f9a5a)":"#e3b62b"}"><div class="row"><div><b style="font-size:19px">Team-Ansicht</b> <span class="note">${isGo()?"Lernzirkel freigegeben":"Teams warten nach den Vermutungen („Schaut nach vorne“)"} · ${vd} von ${A.length} Teams haben Vermutungen abgeschickt</span></div>
+<div class="seg">${isGo()?`<button id="cwait">Wieder warten lassen</button>`:`<button id="cgo" class="pri">Lernzirkel freigeben</button>`}</div></div></div>
+<div class="card noprint" style="margin-bottom:14px"><div class="row"><div><b style="font-size:19px">Lernzirkel</b> <span class="note" id="ctlnote">${CTL.stop?"beendet, Team-Ansicht gesperrt":CTL.end?(l>0?"läuft, noch "+mmss(l):"Zeit abgelaufen, Teams arbeiten weiter"):"noch nicht gestartet"}</span></div>
 <div class="seg"><button id="c34">Start: 34 min</button><button id="cplus">+2 min</button><button id="cplus5">+5 min</button><button id="cstop">Arbeitsphase beenden</button><button id="cfree">iPads freigeben</button></div></div>
 <p class="note" style="margin:6px 0 0">Die Team-iPads zeigen die Restzeit nur zur Orientierung. Bei 0 arbeiten die Teams weiter. Erst „Arbeitsphase beenden“ sperrt die Team-Ansicht („iPad zuklappen“), „iPads freigeben“ hebt das wieder auf.</p></div>`}
 function vOv(){
@@ -606,6 +644,7 @@ else if(!ME.team)v=vPick();
 else if(!S.diag)v=vDiag();
 else if(U.tab==="baum")v=vBaum();
 else v=U.st&&ST[U.st]?vStation():vHome();
+if(U.mode==="team"&&ME.team&&S.diag&&!isGo()&&!stopped())v=vWait();
 if(U.mode==="team"&&ME.team&&S.diag&&stopped())v=`<div class="stopov"><h2>Zeit ist um.</h2><p>Lernzirkel beendet. iPad zuklappen und nach vorne schauen.</p></div>`;
 $("view").innerHTML=v;
 if(U.mode==="team"&&S.diag&&U.tab==="st"&&U.st&&ST[U.st]?.[0]==="luft"&&S.code?.luft&&$("info")){svg();meters();info()}
@@ -619,7 +658,7 @@ for(const line of t.split("\n")){if(!line.trim())continue;try{const d=JSON.parse
 if(best&&(best.ts||0)>(S.ts||0)){S=fix(best);LS.set(sKey(),S);resumeAt();render()}}catch(e){}
 }
 function login(k,c){ME={team:k,code:c||ME.code||"demo"};LS.set("bw5-me",ME);S=fix(LS.get(sKey(),null));U.tab="st";U.stepD=0;U.fin="";U.finMsg="";U.ans={};U.st="";resumeAt();connect(false);if(!S.ts)save();render();pullRemote()}
-function openSt(k){if(!ST[k])return;U.st=k;U.tab="st";U.justDone="";U.ans={};if(ME.team){S.at=k;save()}render()}
+function openSt(k){if(!ST[k])return;if(U.mode==="team"&&!isGo()){U.st="";render();return}U.st=k;U.tab="st";U.justDone="";U.ans={};if(ME.team){S.at=k;save()}render()}
 
 document.addEventListener("click",e=>{
 const b=e.target.closest("button,[data-i]");if(!b)return;const d=b.dataset;
@@ -631,7 +670,9 @@ if(d.vdel!==undefined){S.verm.splice(+d.vdel,1);save();render();return}
 if(d.vh!==undefined){const H=LS.get("bw5-vh-"+code(),[]);const i=H.indexOf(d.vh);if(i<0)H.push(d.vh);else H.splice(i,1);LS.set("bw5-vh-"+code(),H);render();return}
 if(b.id==="tipok"){checkTip();return}
 if(b.id==="z1ok"){S.z1done=true;save();render();return}
-if(b.id==="c34"){sendCtl({end:Date.now()+34*60000,stop:false});return}
+if(b.id==="c34"){sendCtl({end:Date.now()+34*60000,stop:false,go:true});return}
+if(b.id==="cgo"){sendCtl({go:true});return}
+if(b.id==="cwait"){sendCtl({go:false,end:0,stop:false});return}
 if(b.id==="cplus"){sendCtl({end:Math.max(CTL.end||Date.now(),Date.now())+120000,stop:false});return}
 if(b.id==="cplus5"){sendCtl({end:Math.max(CTL.end||Date.now(),Date.now())+300000,stop:false});return}
 if(b.id==="cstop"){sendCtl({end:CTL.end,stop:true});return}
@@ -645,9 +686,10 @@ if(d.d){if(d.d==="done"){S.diag=true;save()}else U.stepD=+d.d;render();return}
 if(d.tab){if(U.mode==="lehrer")U.lt=d.tab;else if(d.tab==="out"){if(b.dataset.sure){ME={team:"",code:ME.code};LS.set("bw5-me",ME);S=blank();U.st="";history.replaceState(null,"",location.pathname+location.search)}else{b.dataset.sure="1";b.textContent="Wirklich abmelden?";return}}else U.tab=d.tab;render();return}
 if(d.st){openSt(d.st);return}
 if(d.big){U.big=!U.big;render();return}
+if(d.home){U.st="";U.tab="st";render();window.scrollTo(0,0);return}
 if(d.hv!==undefined){U.hv=+d.hv;U.hp="";render();return}
 if(d.hp){U.hp=d.hp;S.hs=S.hs||{};const a=S.hs[U.st]||(S.hs[U.st]=[]);if(!a.includes(d.hp)){a.push(d.hp);save()}render();return}
-if(d.q){const[bb,i,j]=d.q.split("|");U.ans[bb+i]=+j;if(S.qf[bb+i]===undefined){S.qf[bb+i]=+j;save()}if(QUIZ[bb].every((x,n)=>U.ans[bb+n]===x[2])){S.quiz[bb]={ok:true};save()}render();return}
+if(d.q){const[bb,i,j,bo]=d.q.split("|");const key=(bo==="1"?"B":"")+bb+i;U.ans[key]=+j;if(S.qf[key]===undefined){S.qf[key]=+j;save()}if(bo!=="1"&&QUIZ[bb].every((x,n)=>U.ans[bb+n]===x[2])){S.quiz[bb]={ok:true};save()}render();return}
 if(d.in){const[id,v]=d.in.split("|");if(S.done.includes(CARD[id].b))return;S.cards[id]={...(S.cards[id]||{}),in:v==="1"};save();render();return}
 if(d.a){const[id,v]=d.a.split("|");if(S.done.includes(CARD[id].b))return;S.cards[id].a=v;save();render();return}
 if(d.finish){if(!S.done.includes(d.finish))S.done.push(d.finish);U.justDone=d.finish;U.tab="baum";save();render();window.scrollTo(0,0);return}
@@ -710,7 +752,7 @@ function syncTab(){if(U.mode!=="team"||!ME.team)return;const n=LS.get(sKey(),nul
 addEventListener("storage",e=>{if(e.key===sKey()||e.key==="bw5-me"){const m=LS.get("bw5-me",ME);if(m.team!==ME.team){ME=m;S=fix(LS.get(sKey(),null));render();return}syncTab()}});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncTab()});
 addEventListener("focus",syncTab);
-let wasStop=false;setInterval(()=>{if(!CTL.end)return;const st=!!stopped();if(st!==wasStop){wasStop=st;render()}else{badge();if(U.mode==="lehrer"&&U.lt==="ov"&&$("view").querySelector(".card .note")){const el=$("view").querySelector(".card .note");el.textContent=CTL.stop?"beendet, Team-Ansicht gesperrt":(left()>0?"läuft, noch "+mmss(left()):"Zeit abgelaufen, Teams arbeiten weiter")}}},1000);
+let wasStop=false;setInterval(()=>{if(!CTL.end)return;const st=!!stopped();if(st!==wasStop){wasStop=st;render()}else{badge();if(U.mode==="lehrer"&&U.lt==="ov"&&$("ctlnote")){const el=$("ctlnote");el.textContent=CTL.stop?"beendet, Team-Ansicht gesperrt":(left()>0?"läuft, noch "+mmss(left()):"Zeit abgelaufen, Teams arbeiten weiter")}}},1000);
 window.claude?.hot?.snapshot?.(()=>({U,S,ME}));
 const boot=d=>{if(d&&d.U){Object.assign(U,d.U);if(d.ME)ME=d.ME}route();if(d&&d.S&&U.mode==="team"&&ME.team){S=d.S;render()}};
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
