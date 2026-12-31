@@ -235,6 +235,8 @@ luft:[["Der Ladeluftschlauch auf der heißen Seite ist abgerutscht. Was bemerkt 
 anst:[["Der Stecker am N75 ist abgezogen. Was passiert?",["An der Dose liegt Atmosphärendruck an, die Schaufeln stehen steil: Notlauf, wenig Ladedruck","An der Dose liegt voller Unterdruck an, der Ladedruck wird zu hoch","Nichts, das N75 arbeitet ohne Strom weiter"],0,"Stromlos lässt das N75 Atmosphärendruck zur Dose. Das ist die Notlaufstellung."],
 ["Das Steuergerät erhöht das Tastverhältnis am N75. Was passiert?",["Mehr Unterdruck an der Dose, die Schaufeln stellen sich flacher, der Ladedruck steigt","Weniger Unterdruck an der Dose, der Ladedruck sinkt","Die Dose wird belüftet, der Lader geht in den Notlauf"],0,"Höheres Tastverhältnis heißt: Das N75 lässt mehr Unterdruck zur Dose durch."],
 ["Die Unterdruckleitung zur Dose hat einen Riss. Welche Prüfung findet das am schnellsten?",["Sichtprüfung und Unterdruck an der Dose messen","Lader ausbauen und Wellenspiel prüfen","Ladeluftstrecke abdrücken"],0,"Erst die schnellen, günstigen Prüfungen: sehen, tasten, messen. Ausbauen kommt zuletzt."]]};
+/* PIN für die Lehrer-Ansicht: hier ändern (4–8 Zeichen) */
+const LEHRER_PIN="0815";
 const FIN="WV2ZZZ70Z2H045617";
 const INFO={filter:["Luftfilter","Reinigt die Ansaugluft. Ist er zugesetzt, saugt der Verdichter gegen einen Widerstand an: Es kommt weniger Luft in den Motor."],comp:["Verdichter","Verdichtet die Ansaugluft. Er sitzt auf einer Welle mit der Turbine und wird vom Abgas angetrieben."],hose:["Ladeluftschlauch","Führt die verdichtete Luft vom Verdichter zum Ladeluftkühler und weiter zur Ansaugbrücke. Ist er rissig oder abgerutscht, entweicht Ladeluft, oft mit Zischen unter Last."],llk:["Ladeluftkühler","Kühlt die verdichtete Luft. Kalte Luft ist dichter, so passt mehr Sauerstoff in den Zylinder. Ist er undicht, geht Ladedruck verloren."],sensor:["Ladedrucksensor","Misst den Druck in der Ansaugbrücke. Das Steuergerät regelt danach. Misst er zu wenig, nimmt das Steuergerät Einspritzmenge zurück, obwohl genug Luft da ist."],brk:["Ansaugbrücke","Verteilt die Ladeluft auf die fünf Zylinder."],eng:["Motor","2,5-l-Fünfzylinder-Diesel. Mehr Luft im Zylinder heißt: mehr Kraftstoff kann verbrennen, mehr Leistung."],turb:["Turbine (VTG)","Wird vom Abgas angetrieben und treibt über die Welle den Verdichter."]};
 
@@ -285,7 +287,8 @@ $("badge").innerHTML=h+`<span class="conn">${conn==="online"?"verbunden":"nur di
 }
 function tabs(){
 let T=[];
-if(U.mode==="lehrer")T=[["ov","Übersicht"],["verm","Vermutungen"],["aeste","Äste zeigen"],["diff","Unterschiede"],["klasse","Klassen-Fehlerbaum"],["rank","Ranking"],["setup","Einrichtung"]];
+if(U.mode==="lehrer"&&LS.get("bw5-lpin","")!==LEHRER_PIN)T=[];
+else if(U.mode==="lehrer")T=[["ov","Übersicht"],["verm","Vermutungen"],["aeste","Äste zeigen"],["diff","Unterschiede"],["klasse","Klassen-Fehlerbaum"],["rank","Ranking"],["setup","Einrichtung"]];
 else if(ME.team&&S.diag)T=[["st","Station"],["baum","Fehlerbaum · Zwischenstand"],["out","Abmelden"]];
 else if(ME.team)T=[["out","Abmelden"]];
 const cur=U.mode==="lehrer"?U.lt:U.tab;
@@ -618,11 +621,16 @@ ${K.from?`<p class="note noprint">Ausgangspunkt: ${esc(K.from)}</p>`:""}
 <button class="pri noprint" id="prtK" style="margin-top:14px">Als PDF drucken</button>
 <style>@media print{.prt-only{display:block!important}}</style>`;
 }
+function vPin(){
+return `<div class="waitov"><h2>Lehrer-Ansicht</h2><p>Bitte die PIN eingeben.</p>
+<div class="row" style="justify-content:center"><input type="password" id="lpin" inputmode="numeric" autocomplete="off" style="max-width:180px;text-align:center;font-size:22px"><button class="pri" id="lpinok">Öffnen</button></div>
+<p class="msg" role="status">${esc(U.pinMsg||"")}</p><p class="note">Teams öffnen die App über ihren Schlüssel-QR-Code.</p></div>`;
+}
 function vSetup(){
 const base=location.href.split("#")[0];
 return `<div class="two"><div><h3 style="font-size:21px">Sitzung <span class="mono">${esc(U.code)}</span></h3><p>Für jede Klasse ein eigener Code: Adresse auf <span class="mono">#lehrer-</span><i>code</i> ändern, dann neue Schlüssel-QR-Codes drucken.</p>
 <p class="note">Verbindung: ${conn==="online"?"über ntfy.sh, die Teams senden ihren Stand hierher.":"nur dieses Gerät (z. B. in der Vorschau). Auf der GitHub-Seite verbindet sich die App über ntfy.sh. Die Teams arbeiten auch ohne Verbindung weiter."}</p></div>
-<div class="noprint" style="display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start"><button id="demo">Testdaten laden</button><button id="wipe">Stand dieser Sitzung löschen</button><button id="prt">QR-Codes drucken</button></div></div>
+<div class="noprint" style="display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start"><button id="demo">Testdaten laden</button><button id="wipe">Stand dieser Sitzung löschen</button><button id="prt">QR-Codes drucken</button><button id="lock">Lehrer-Ansicht sperren</button></div></div>
 <h3 style="font-size:21px;margin:18px 0 8px">Schlüsselanhänger (mit Sitzungscode)</h3><div class="qrs">${TEAMS.map(([k,n,c])=>`<div class="card" style="border-top:6px solid ${c}"><div class="qr" data-qr="${base}#team-${k}-${esc(U.code)}"></div><b>Team ${n}</b></div>`).join("")}</div>
 <h3 style="font-size:21px;margin:18px 0 8px">Stationen (für alle Sitzungen gleich)</h3><div class="qrs">${Object.keys(ST).map(k=>`<div class="card"><div class="qr" data-qr="${base}#st-${k}"></div><b>${stName(k)}</b></div>`).join("")}</div>`;
 }
@@ -640,7 +648,8 @@ function kSave(){LS.set(kKey(),K)}
 function render(){
 if(U.mode==="team"&&ME.team&&CTL.wipe&&S.ts&&S.ts<CTL.wipe){S=blank();LS.set(sKey(),S);U.st="";U.tab="st";U.stepD=0;U.ans={};}
 badge();tabs();let v;
-if(U.mode==="lehrer")v=({ov:vOv,verm:vVerm,aeste:vAeste,diff:vDiff,klasse:vKlasse,rank:vRank,setup:vSetup}[U.lt]||vOv)();
+if(U.mode==="lehrer"&&LS.get("bw5-lpin","")!==LEHRER_PIN)v=vPin();
+else if(U.mode==="lehrer")v=({ov:vOv,verm:vVerm,aeste:vAeste,diff:vDiff,klasse:vKlasse,rank:vRank,setup:vSetup}[U.lt]||vOv)();
 else if(!ME.team)v=vPick();
 else if(!S.diag)v=vDiag();
 else if(U.tab==="baum")v=vBaum();
@@ -703,11 +712,14 @@ if(d.kplan){if(d.kplan==="reset")K.plan=[];else K.plan=K.plan.includes(d.kplan)?
 if(b.id==="kFrom"&&TS[U.kSel]){K=JSON.parse(JSON.stringify({cards:TS[U.kSel].cards,plan:TS[U.kSel].plan}));K.from="Baum von Team "+team(U.kSel)[1];kSave();render();return}
 if(b.id==="kExp"){K={cards:{},plan:[...EXP_PLAN],from:"Erwartungshorizont"};for(const id in CARD)K.cards[id]=CARD[id].x?{in:false}:{in:true,p:CARD[id].p,a:CARD[id].a};kSave();render();return}
 if(b.id==="demo"){demo();return}
+if(b.id==="lpinok"){const v=($("lpin").value||"").trim();if(v===LEHRER_PIN){LS.set("bw5-lpin",v);U.pinMsg=""}else U.pinMsg="PIN falsch.";render();return}
+if(b.id==="lock"){LS.set("bw5-lpin","");render();return}
 if(b.id==="wipe"){if(!b.dataset.sure){b.dataset.sure="1";b.textContent="Wirklich alles löschen?";return}TS={};LS.set(tsKey(),TS);K={cards:{},plan:[],from:""};kSave();LS.set("bw5-vh-"+code(),[]);sendCtl({wipe:Date.now(),go:false,end:0,stop:false});return}
 if(b.id==="prt"||b.id==="prtK"||b.id==="prtS"){try{window.print()}catch(x){}return}
 });
 document.addEventListener("keydown",e=>{
 if(e.key==="Enter"&&e.target.id==="fin"){checkFin();return}
+if(e.key==="Enter"&&e.target.id==="lpin"){$("lpinok").click();return}
 if(e.key==="Enter"&&e.target.id==="code"){checkCode();return}
 if(e.key==="Enter"&&e.target.id==="vm"){addVerm();return}
 if(e.key==="Enter"&&e.target.id==="tip"){checkTip();return}
