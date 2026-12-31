@@ -254,7 +254,7 @@ const sKey=()=>`bw5-s-${code()}-${ME.team}`,tsKey=()=>`bw5-teams-${code()}`,kKey
 /* ================= Übertragung ================= */
 let es=null,bc=null,sendT=null;
 function applyCtl(m){if(!m||m.type!=="ctl"||(m.ts||0)<(CTL.ts||0))return;CTL=m;LS.set("bw5-ctl-"+code(),CTL);render()}
-function apply(m){if(m&&m.type==="ctl"){applyCtl(m);return}if(!m||m.type!=="team"||!team(m.team))return;const c=TS[m.team];if(!c||(m.s.ts||0)>=(c.ts||0)){TS[m.team]=m.s;LS.set(tsKey(),TS);if(U.mode==="lehrer"&&U.lt!=="klasse")render()}}
+function apply(m){if(m&&m.type==="ctl"){applyCtl(m);return}if(!m||m.type!=="team"||!team(m.team))return;if((m.s?.ts||0)<(CTL.wipe||0))return;const c=TS[m.team];if(!c||(m.s.ts||0)>=(c.ts||0)){TS[m.team]=fix(m.s);LS.set(tsKey(),TS);if(U.mode==="lehrer"&&U.lt!=="klasse")render()}}
 function connect(listen){
 try{bc?.close();bc=new BroadcastChannel(topic());bc.onmessage=e=>{if(listen)apply(e.data);else applyCtl(e.data)}}catch(e){}
 try{es?.close();let opened=false;es=new EventSource(`https://ntfy.sh/${topic()}/sse${listen?"?since=all":"?since=1s"}`);
@@ -638,6 +638,7 @@ function kSave(){LS.set(kKey(),K)}
 
 /* ================= Rahmen ================= */
 function render(){
+if(U.mode==="team"&&ME.team&&CTL.wipe&&S.ts&&S.ts<CTL.wipe){S=blank();LS.set(sKey(),S);U.st="";U.tab="st";U.stepD=0;U.ans={};}
 badge();tabs();let v;
 if(U.mode==="lehrer")v=({ov:vOv,verm:vVerm,aeste:vAeste,diff:vDiff,klasse:vKlasse,rank:vRank,setup:vSetup}[U.lt]||vOv)();
 else if(!ME.team)v=vPick();
@@ -655,7 +656,7 @@ async function pullRemote(){
 /* Stand des Teams vom Server holen, z. B. nach Tausch des iPads */
 try{const r=await fetch(`https://ntfy.sh/${topic()}/json?poll=1&since=all`);const t=await r.text();let best=null;
 for(const line of t.split("\n")){if(!line.trim())continue;try{const d=JSON.parse(line);if(d.event!=="message")continue;const m=JSON.parse(d.message);if(m.type==="team"&&m.team===ME.team&&(!best||(m.s.ts||0)>(best.ts||0)))best=m.s;if(m.type==="ctl"&&(m.ts||0)>(CTL.ts||0))CTL=m}catch(x){}}render();
-if(best&&(best.ts||0)>(S.ts||0)){S=fix(best);LS.set(sKey(),S);resumeAt();render()}}catch(e){}
+if(best&&(best.ts||0)>=(CTL.wipe||0)&&(best.ts||0)>(S.ts||0)){S=fix(best);LS.set(sKey(),S);resumeAt();render()}}catch(e){}
 }
 function login(k,c){ME={team:k,code:c||ME.code||"demo"};LS.set("bw5-me",ME);S=fix(LS.get(sKey(),null));U.tab="st";U.stepD=0;U.fin="";U.finMsg="";U.ans={};U.st="";resumeAt();connect(false);if(!S.ts)save();render();pullRemote()}
 function openSt(k){if(!ST[k])return;if(U.mode==="team"&&!isGo()){U.st="";render();return}U.st=k;U.tab="st";U.justDone="";U.ans={};if(ME.team){S.at=k;save()}render()}
@@ -702,7 +703,7 @@ if(d.kplan){if(d.kplan==="reset")K.plan=[];else K.plan=K.plan.includes(d.kplan)?
 if(b.id==="kFrom"&&TS[U.kSel]){K=JSON.parse(JSON.stringify({cards:TS[U.kSel].cards,plan:TS[U.kSel].plan}));K.from="Baum von Team "+team(U.kSel)[1];kSave();render();return}
 if(b.id==="kExp"){K={cards:{},plan:[...EXP_PLAN],from:"Erwartungshorizont"};for(const id in CARD)K.cards[id]=CARD[id].x?{in:false}:{in:true,p:CARD[id].p,a:CARD[id].a};kSave();render();return}
 if(b.id==="demo"){demo();return}
-if(b.id==="wipe"){TS={};LS.set(tsKey(),TS);K={cards:{},plan:[],from:""};kSave();render();return}
+if(b.id==="wipe"){if(!b.dataset.sure){b.dataset.sure="1";b.textContent="Wirklich alles löschen?";return}TS={};LS.set(tsKey(),TS);K={cards:{},plan:[],from:""};kSave();LS.set("bw5-vh-"+code(),[]);sendCtl({wipe:Date.now(),go:false,end:0,stop:false});return}
 if(b.id==="prt"||b.id==="prtK"||b.id==="prtS"){try{window.print()}catch(x){}return}
 });
 document.addEventListener("keydown",e=>{
@@ -738,7 +739,7 @@ render();
 /* ================= Adresse ================= */
 function route(){
 const h=location.hash.slice(1);let m;
-if((m=/^lehrer(?:-([a-z0-9]{2,12}))?$/.exec(h))){U.mode="lehrer";U.code=m[1]||"demo";TS=LS.get(tsKey(),{});CTL=LS.get("bw5-ctl-"+code(),CTL);K=LS.get(kKey(),{cards:{},plan:[],from:""});connect(true);render();return}
+if((m=/^lehrer(?:-([a-z0-9]{2,12}))?$/.exec(h))){U.mode="lehrer";U.code=m[1]||"demo";TS=Object.fromEntries(Object.entries(LS.get(tsKey(),{})).map(([k,v])=>[k,fix(v)]));CTL=LS.get("bw5-ctl-"+code(),CTL);K=LS.get(kKey(),{cards:{},plan:[],from:""});connect(true);render();return}
 U.mode="team";CTL=LS.get("bw5-ctl-"+(ME.code||"demo"),CTL);
 if((m=/^team-([a-z]+)(?:-([a-z0-9]{2,12}))?$/.exec(h))&&team(m[1])){if(ME.team!==m[1]||ME.code!==(m[2]||ME.code))login(m[1],m[2]);else{S=fix(LS.get(sKey(),null));resumeAt();connect(false);render();pullRemote()}history.replaceState(null,"",location.pathname+location.search);return}
 if(ME.team){S=fix(LS.get(sKey(),null));resumeAt()}
