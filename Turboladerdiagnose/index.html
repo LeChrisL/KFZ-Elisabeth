@@ -306,7 +306,7 @@ function vDiag(){
 if(U.stepD===0)return `<h2 style="font-size:30px">Fahrzeug identifizieren</h2>
 <div class="two" style="margin-top:14px"><div class="fin">
 <p style="margin:0 0 6px;font-weight:600">Der Tester hat die FIN ausgelesen:</p>
-<p class="mono" style="font-size:26px;letter-spacing:.08em;margin:0 0 14px">${FIN.slice(0,13)}<b style="background:var(--hl,#ffe58a);padding:0 3px">${FIN.slice(13)}</b></p>
+<p class="mono" style="font-size:26px;letter-spacing:.08em;margin:0 0 14px">${FIN.slice(0,13)}<b style="background:#ffe58a;color:#15202a;padding:0 5px;border-radius:5px">${FIN.slice(13)}</b></p>
 <label for="fin" style="font-weight:600">Letzte 4 Stellen laut Fahrzeugschein</label>
 <input type="text" id="fin" maxlength="4" inputmode="numeric" autocomplete="off" spellcheck="false" value="${esc(U.fin)}" placeholder="____" style="width:7em">
 <p class="msg" role="status">${esc(U.finMsg)}</p>
